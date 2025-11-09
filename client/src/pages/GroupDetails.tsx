@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useRoute } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import type { Group, GroupMember } from "@shared/schema";
 import Navbar from "@/components/Navbar";
 import MemberCard from "@/components/MemberCard";
 import PayoutCalendar from "@/components/PayoutCalendar";
 import PaymentTimeline from "@/components/PaymentTimeline";
+import InviteMemberDialog from "@/components/InviteMemberDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,53 +17,42 @@ import { addMonths } from "date-fns";
 export default function GroupDetails() {
   const [, params] = useRoute("/group/:id");
   const groupId = params?.id || "1";
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
 
-  //todo: remove mock functionality
-  const mockGroup = {
-    id: groupId,
-    name: "Family Savings Circle",
-    memberCount: 6,
-    contributionAmount: 500,
-    frequency: "Monthly",
-    nextPayoutDate: "Nov 15, 2025",
-    paymentProgress: 83,
-    currentCycle: 3,
-    totalCycles: 12,
-  };
+  const { data: group, isLoading: groupLoading } = useQuery<Group>({
+    queryKey: ["/api/groups", groupId],
+    queryFn: async () => {
+      const response = await fetch(`/api/groups/${groupId}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Failed to fetch group');
+      return response.json();
+    },
+  });
 
-  const mockMembers = [
-    {
-      name: "Sarah Johnson",
-      paymentStatus: "paid" as const,
-      isBanker: true,
-      contributionRate: 100,
+  const { data: members = [], isLoading: membersLoading } = useQuery<GroupMember[]>({
+    queryKey: ["/api/groups", groupId, "members"],
+    queryFn: async () => {
+      const response = await fetch(`/api/groups/${groupId}/members`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Failed to fetch members');
+      return response.json();
     },
-    {
-      name: "Marcus Williams",
-      paymentStatus: "paid" as const,
-      contributionRate: 100,
-    },
-    {
-      name: "Keisha Thompson",
-      paymentStatus: "pending" as const,
-      contributionRate: 95,
-    },
-    {
-      name: "Devon Brown",
-      paymentStatus: "paid" as const,
-      contributionRate: 100,
-    },
-    {
-      name: "Lisa Chen",
-      paymentStatus: "paid" as const,
-      contributionRate: 98,
-    },
-    {
-      name: "Andre Williams",
-      paymentStatus: "late" as const,
-      contributionRate: 85,
-    },
-  ];
+  });
+
+  if (groupLoading || !group) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <div className="container mx-auto px-4 py-8">
+          <div className="text-center py-12 text-muted-foreground">
+            Loading group details...
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const mockPayments = [
     {
@@ -147,10 +139,10 @@ export default function GroupDetails() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <h1 className="text-3xl font-bold font-accent" data-testid={`text-group-name-${groupId}`}>
-                {mockGroup.name}
+                {group.name}
               </h1>
               <p className="text-muted-foreground mt-1">
-                Cycle {mockGroup.currentCycle} of {mockGroup.totalCycles}
+                {group.description || `${group.paymentFrequency} pardner group`}
               </p>
             </div>
             <Button
@@ -174,9 +166,9 @@ export default function GroupDetails() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="text-contribution-amount">
-                  ${mockGroup.contributionAmount}
+                  ${parseFloat(group.handAmount)}
                 </div>
-                <p className="text-xs text-muted-foreground">{mockGroup.frequency}</p>
+                <p className="text-xs text-muted-foreground">{group.paymentFrequency}</p>
               </CardContent>
             </Card>
 
@@ -189,7 +181,7 @@ export default function GroupDetails() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="text-member-count">
-                  {mockGroup.memberCount}
+                  {members.length} / {group.totalMembers}
                 </div>
                 <p className="text-xs text-muted-foreground">Active participants</p>
               </CardContent>
@@ -204,9 +196,9 @@ export default function GroupDetails() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold" data-testid="text-next-payout-amount">
-                  ${mockGroup.contributionAmount * mockGroup.memberCount}
+                  ${parseFloat(group.handAmount) * group.totalMembers}
                 </div>
-                <p className="text-xs text-muted-foreground">{mockGroup.nextPayoutDate}</p>
+                <p className="text-xs text-muted-foreground">TBD</p>
               </CardContent>
             </Card>
 
@@ -218,9 +210,9 @@ export default function GroupDetails() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold mb-2" data-testid="text-payment-progress">
-                  {mockGroup.paymentProgress}%
+                  {members.length > 0 ? Math.round((members.length / group.totalMembers) * 100) : 0}%
                 </div>
-                <Progress value={mockGroup.paymentProgress} className="h-2" />
+                <Progress value={members.length > 0 ? (members.length / group.totalMembers) * 100 : 0} className="h-2" />
               </CardContent>
             </Card>
           </div>
@@ -237,22 +229,43 @@ export default function GroupDetails() {
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-semibold">Group Members</h2>
               <Button
-                onClick={() => console.log("Invite member clicked")}
+                onClick={() => setInviteDialogOpen(true)}
                 data-testid="button-invite-member"
               >
                 Invite Member
               </Button>
             </div>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {mockMembers.map((member, index) => (
-                <MemberCard
-                  key={index}
-                  {...member}
-                  onClick={() => console.log(`View member: ${member.name}`)}
-                />
-              ))}
-            </div>
+            {membersLoading ? (
+              <div className="text-center py-8 text-muted-foreground">
+                Loading members...
+              </div>
+            ) : members.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground" data-testid="text-no-members">
+                No members yet. Invite members to get started!
+              </div>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {members.map((member) => (
+                  <MemberCard
+                    key={member.id}
+                    name={member.name}
+                    paymentStatus="pending"
+                    isBanker={member.position === 1}
+                    contributionRate={100}
+                    onClick={() => console.log(`View member: ${member.name}`)}
+                  />
+                ))}
+              </div>
+            )}
           </TabsContent>
+
+          <InviteMemberDialog
+            open={inviteDialogOpen}
+            onOpenChange={setInviteDialogOpen}
+            groupId={groupId}
+            currentMemberCount={members.length}
+            totalMembers={group.totalMembers}
+          />
 
           <TabsContent value="schedule">
             <PayoutCalendar schedule={mockSchedule} />
