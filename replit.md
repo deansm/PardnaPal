@@ -26,6 +26,8 @@ Preferred communication style: Simple, everyday language.
 ### New Features
 1. **Groups Page**: Created dedicated Groups.tsx page with search functionality and status filtering (all/active/completed/paused) to view and manage all pardner groups
 2. **Activity Page**: Created dedicated Activity.tsx page displaying payment statistics, total contributions, pending payments, and payment history timeline with group filtering
+3. **Invite Member Dialog**: Created InviteMemberDialog component that allows group owners to invite members with name (required), email (optional), and phone (optional). Dialog validates capacity and prevents invites when group is full
+4. **Real Data in Group Details**: Updated GroupDetails page to fetch real group and member data from API instead of using mock data. Shows accurate member counts and group information
 
 ### Security Model
 - All group/member/payment routes verify that `req.user.claims.sub` matches `group.createdById`
