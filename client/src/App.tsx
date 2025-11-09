@@ -5,6 +5,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import LandingPage from "@/pages/LandingPage";
 import Dashboard from "@/pages/Dashboard";
+import Groups from "@/pages/Groups";
+import Activity from "@/pages/Activity";
 import GroupDetails from "@/pages/GroupDetails";
 import CreateGroup from "@/pages/CreateGroup";
 import NotFound from "@/pages/not-found";
@@ -21,8 +23,8 @@ function Router() {
         <>
           <Route path="/" component={Dashboard} />
           <Route path="/dashboard" component={Dashboard} />
-          <Route path="/groups" component={Dashboard} />
-          <Route path="/activity" component={Dashboard} />
+          <Route path="/groups" component={Groups} />
+          <Route path="/activity" component={Activity} />
           <Route path="/group/:id" component={GroupDetails} />
           <Route path="/create-group" component={CreateGroup} />
         </>
