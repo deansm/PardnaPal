@@ -21,6 +21,11 @@ Preferred communication style: Simple, everyday language.
 2. **Date Validation**: Updated `insertGroupSchema` to use `z.coerce.date()` for `startDate` and `endDate` fields to properly accept ISO date strings from frontend
 3. **Storage Interface**: Added `getPayment(id)` method to storage interface for fetching individual payments
 4. **Landing Page CTA 404 Error**: Fixed "Get Started Free" buttons in Hero and LandingPage components - changed from navigating to `/dashboard` (causing 404 for unauthenticated users) to redirecting to `/api/login` to initiate Replit Auth flow
+5. **Navigation Tab Functionality**: Created separate Groups and Activity pages - all three navigation tabs (Dashboard, Groups, Activity) were pointing to the same Dashboard component, making it appear that navigation wasn't working
+
+### New Features
+1. **Groups Page**: Created dedicated Groups.tsx page with search functionality and status filtering (all/active/completed/paused) to view and manage all pardner groups
+2. **Activity Page**: Created dedicated Activity.tsx page displaying payment statistics, total contributions, pending payments, and payment history timeline with group filtering
 
 ### Security Model
 - All group/member/payment routes verify that `req.user.claims.sub` matches `group.createdById`
