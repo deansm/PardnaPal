@@ -1,0 +1,171 @@
+## App Overview
+Create a mobile-first web application for managing Jamaican-style pardner groups (Rotating Savings and Credit Associations/ROSCAs). The app should facilitate secure, transparent money pooling among trusted groups of 4-12 participants with automated tracking, notifications, and payout management.
+
+## Core Features
+
+### 1. User Management
+- User registration and authentication (email/phone verification)
+- Profile management with trust ratings and participation history
+- Invitation system to add trusted friends/family to pardner groups
+- Multi-group membership support (users can join multiple pardner circles)
+
+### 2. Pardner Group Creation & Setup
+- Group creation wizard with customizable parameters:
+  - Group name and description
+  - Number of participants (4-12 members)
+  - Contribution amount (flexible currency support)
+  - Payment frequency (weekly, bi-weekly, monthly)
+  - Start date and duration
+  - Payout method selection (random draw, fixed rotation, or bidding)
+- Role assignment (banker/administrator and members)
+- Digital group agreement/contract that all members must accept
+- Option to rotate banker role each cycle
+
+### 3. Payment Tracking & Management
+- Automated contribution reminders via push notifications and SMS
+- Multiple payment method integration:
+  - PayPal
+  - Venmo
+  - Cash App
+  - Zelle
+  - Bank transfers
+  - Manual payment recording
+- Real-time payment status dashboard showing:
+  - Who has paid
+  - Who is pending
+  - Payment history
+  - Upcoming deadlines
+- Late payment tracking with configurable consequences
+- Payment confirmation and receipt generation
+
+### 4. Payout Management
+- Automated payout schedule visualization
+- Three payout methods:
+  - **Fixed Rotation**: Pre-determined order set at group creation
+  - **Random Draw**: Fair digital lottery system with transparency
+  - **Bidding System**: Members bid (with small interest) for early access to the pot
+- Payout notifications and reminders
+- Digital payout receipts
+- Payout history and audit trail
+
+### 5. Transparency & Security Features
+- Complete transaction ledger visible to all group members
+- Encrypted data storage and transmission
+- Automated monthly/cycle financial reports
+- Activity log showing all group actions
+- Dispute resolution system
+- Member rating and feedback system after each cycle completion
+- Document storage for agreements and receipts
+
+### 6. Communication Tools
+- In-app group messaging
+- Announcement system for banker communications
+- Automated reminders for:
+  - Upcoming contribution deadlines
+  - Missed payments
+  - Payout distributions
+  - Cycle completion
+- Video call integration for virtual group meetings
+- Push notifications for all critical events
+
+### 7. Financial Tools
+- Contribution calculator and affordability estimator
+- Payout schedule calendar with countdowns
+- Emergency fund option (optional group savings pool)
+- Financial projections and savings goals
+- Export financial data (CSV/PDF) for personal records
+
+### 8. Trust & Accountability Features
+- Member verification system (ID upload optional for high-value groups)
+- Trust score based on:
+  - Payment punctuality
+  - Participation history
+  - Group completion rate
+- Blacklist functionality for problematic members
+- Reference system (previous group members can vouch for new members)
+- Insurance/guarantee fund option (small % contribution to protect against defaults)
+
+## Technical Requirements
+
+### Frontend
+- Responsive design (mobile-first, works on all devices)
+- Clean, intuitive UI with Jamaican cultural elements
+- Brand colors: Electric Cyan (#00FFFF), Deep Navy (#16324F), Onyx Gray (#222222), White (#FFFFFF), Accent Magenta (#FF00A1)
+- Progressive Web App (PWA) capabilities for offline access
+- Real-time updates using WebSockets
+
+### Backend
+- Secure API with authentication and authorization
+- Database with encrypted sensitive financial data
+- Automated scheduling system for reminders and notifications
+- Payment gateway integrations
+- Audit logging for all financial transactions
+- Backup and disaster recovery systems
+
+### Security
+- Two-factor authentication (2FA) option
+- End-to-end encryption for financial data
+- PCI DSS compliance for payment processing
+- Regular security audits
+- Data privacy compliance (GDPR, CCPA)
+- Secure document storage
+
+### Compliance & Legal
+- Terms of service and privacy policy
+- User agreements for each pardner group
+- Disclaimer about financial risks
+- Age verification (18+ requirement)
+- Anti-money laundering (AML) basic checks for large groups
+
+## User Workflows
+
+### Starting a New Pardner Group
+1. User creates account/logs in
+2. Initiates "Create New Pardner" workflow
+3. Sets group parameters (amount, frequency, members, rules)
+4. Invites members via email/phone/app link
+5. Members join and review/accept group agreement
+6. System confirms when all members are active
+7. First contribution cycle begins with automated reminders
+
+### Monthly Contribution Cycle
+1. Automated reminder sent 3 days before deadline
+2. Members submit payments through preferred method
+3. Banker/system confirms receipt
+4. Dashboard updates in real-time
+5. Payout recipient selected (based on chosen method)
+6. Funds distributed to cycle winner
+7. Cycle summary report generated
+8. Next cycle automatically begins
+
+### Handling Late Payments
+1. Automated escalating reminders (day of, +1 day, +3 days)
+2. Late status visible to all members
+3. Configurable penalties applied (fee, skip next payout, etc.)
+4. Group notification of late payment issue
+5. Dispute resolution process if needed
+
+## Monetization Strategy
+- Freemium model: Free for groups up to 6 members with basic features
+- Premium tiers:
+  - **Pro**: $4.99/month - Unlimited groups, advanced features, priority support
+  - **Enterprise**: $19.99/month - Multiple groups, banker tools, insurance options
+- Transaction fee: Optional 1-2% processing fee on payments
+- Affiliate partnerships with financial services
+- White-label licensing for credit unions and community organizations
+
+## Success Metrics
+- User registration and retention rates
+- Number of active pardner groups
+- Payment completion rates (target: 95%+)
+- On-time payment percentage
+- Group completion rates (full cycle success)
+- User satisfaction scores
+- App rating (target: 4.5+ stars)
+
+## Launch Strategy
+1. **Beta Phase**: Launch with 10-15 trusted pardner groups
+2. **Community Testing**: Gather feedback, iterate on features
+3. **Soft Launch**: Caribbean and diaspora communities
+4. **Marketing**: Social media, community partnerships, influencer outreach
+5. **Scale**: Expand to other ROSCA/savings circle communities globally
