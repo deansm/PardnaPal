@@ -8,16 +8,25 @@ import Dashboard from "@/pages/Dashboard";
 import GroupDetails from "@/pages/GroupDetails";
 import CreateGroup from "@/pages/CreateGroup";
 import NotFound from "@/pages/not-found";
+import { useAuth } from "@/hooks/useAuth";
 
 function Router() {
+  const { isAuthenticated, isLoading } = useAuth();
+
   return (
     <Switch>
-      <Route path="/" component={LandingPage} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/groups" component={Dashboard} />
-      <Route path="/activity" component={Dashboard} />
-      <Route path="/group/:id" component={GroupDetails} />
-      <Route path="/create-group" component={CreateGroup} />
+      {isLoading || !isAuthenticated ? (
+        <Route path="/" component={LandingPage} />
+      ) : (
+        <>
+          <Route path="/" component={Dashboard} />
+          <Route path="/dashboard" component={Dashboard} />
+          <Route path="/groups" component={Dashboard} />
+          <Route path="/activity" component={Dashboard} />
+          <Route path="/group/:id" component={GroupDetails} />
+          <Route path="/create-group" component={CreateGroup} />
+        </>
+      )}
       <Route component={NotFound} />
     </Switch>
   );

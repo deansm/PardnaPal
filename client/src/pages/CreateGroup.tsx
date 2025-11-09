@@ -14,9 +14,14 @@ import {
 } from "@/components/ui/select";
 import { ArrowRight, ArrowLeft, Check } from "lucide-react";
 import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function CreateGroup() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     name: "",
@@ -25,6 +30,48 @@ export default function CreateGroup() {
     contributionAmount: "",
     frequency: "",
     startDate: "",
+  });
+
+  const createGroupMutation = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const groupData = {
+        name: data.name,
+        description: data.description || null,
+        handAmount: data.contributionAmount,
+        paymentFrequency: data.frequency,
+        totalMembers: parseInt(data.memberCount),
+        startDate: new Date(data.startDate).toISOString(),
+        status: 'active',
+      };
+      return await apiRequest('/api/groups', 'POST', groupData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/groups'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      toast({
+        title: "Success!",
+        description: "Your pardner group has been created.",
+      });
+      setLocation("/dashboard");
+    },
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to create group. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleInputChange = (field: string, value: string) => {
@@ -44,7 +91,7 @@ export default function CreateGroup() {
 
   const handleSubmit = () => {
     console.log("Creating group:", formData);
-    setLocation("/dashboard");
+    createGroupMutation.mutate(formData);
   };
 
   const steps = [
@@ -177,7 +224,7 @@ export default function CreateGroup() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="weekly">Weekly</SelectItem>
-                        <SelectItem value="biweekly">Bi-weekly</SelectItem>
+                        <SelectItem value="bi-weekly">Bi-weekly</SelectItem>
                         <SelectItem value="monthly">Monthly</SelectItem>
                       </SelectContent>
                     </Select>
@@ -238,6 +285,7 @@ export default function CreateGroup() {
                     onClick={handleBack}
                     className="gap-2"
                     data-testid="button-back"
+                    disabled={createGroupMutation.isPending}
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Back
@@ -251,9 +299,14 @@ export default function CreateGroup() {
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 ) : (
-                  <Button onClick={handleSubmit} className="gap-2" data-testid="button-create">
+                  <Button 
+                    onClick={handleSubmit} 
+                    className="gap-2" 
+                    data-testid="button-create"
+                    disabled={createGroupMutation.isPending}
+                  >
                     <Check className="h-4 w-4" />
-                    Create Group
+                    {createGroupMutation.isPending ? "Creating..." : "Create Group"}
                   </Button>
                 )}
               </div>

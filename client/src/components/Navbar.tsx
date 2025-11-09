@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Users, Menu } from "lucide-react";
+import { Users, Menu, LogOut } from "lucide-react";
 import { useLocation } from "wouter";
 import { useState } from "react";
 import {
@@ -7,10 +7,13 @@ import {
   SheetContent,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useAuth } from "@/hooks/useAuth";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export default function Navbar() {
   const [location, setLocation] = useLocation();
   const [isOpen, setIsOpen] = useState(false);
+  const { user, isAuthenticated } = useAuth();
 
   const navItems = [
     { label: "Dashboard", path: "/dashboard" },
@@ -19,6 +22,13 @@ export default function Navbar() {
   ];
 
   const isActive = (path: string) => location === path;
+  
+  const getUserInitials = () => {
+    if (!user) return "U";
+    const first = user.firstName?.[0] || "";
+    const last = user.lastName?.[0] || "";
+    return (first + last).toUpperCase() || user.email?.[0]?.toUpperCase() || "U";
+  };
 
   return (
     <nav className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -31,42 +41,65 @@ export default function Navbar() {
             <span className="text-xl font-bold font-accent">Pardner</span>
           </div>
 
-          <div className="hidden md:flex items-center gap-1">
-            {navItems.map((item) => (
-              <Button
-                key={item.path}
-                variant={isActive(item.path) ? "secondary" : "ghost"}
-                onClick={() => {
-                  console.log(`Navigate to ${item.path}`);
-                  setLocation(item.path);
-                }}
-                data-testid={`button-nav-${item.label.toLowerCase()}`}
-              >
-                {item.label}
-              </Button>
-            ))}
-          </div>
+          {isAuthenticated && (
+            <div className="hidden md:flex items-center gap-1">
+              {navItems.map((item) => (
+                <Button
+                  key={item.path}
+                  variant={isActive(item.path) ? "secondary" : "ghost"}
+                  onClick={() => {
+                    console.log(`Navigate to ${item.path}`);
+                    setLocation(item.path);
+                  }}
+                  data-testid={`button-nav-${item.label.toLowerCase()}`}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+          )}
 
           <div className="hidden md:flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                console.log("Sign In clicked");
-                setLocation("/signin");
-              }}
-              data-testid="button-sign-in"
-            >
-              Sign In
-            </Button>
-            <Button
-              onClick={() => {
-                console.log("Create Group clicked");
-                setLocation("/create-group");
-              }}
-              data-testid="button-create-group"
-            >
-              Create Group
-            </Button>
+            {isAuthenticated ? (
+              <>
+                <Button
+                  onClick={() => {
+                    console.log("Create Group clicked");
+                    setLocation("/create-group");
+                  }}
+                  data-testid="button-create-group"
+                >
+                  Create Group
+                </Button>
+                <div className="flex items-center gap-2 pl-2 border-l">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={user?.profileImageUrl || undefined} />
+                    <AvatarFallback>{getUserInitials()}</AvatarFallback>
+                  </Avatar>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => {
+                      window.location.href = "/api/logout";
+                    }}
+                    data-testid="button-logout"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  console.log("Sign In clicked");
+                  window.location.href = "/api/login";
+                }}
+                data-testid="button-sign-in"
+              >
+                Sign In
+              </Button>
+            )}
           </div>
 
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -77,7 +110,7 @@ export default function Navbar() {
             </SheetTrigger>
             <SheetContent side="right" className="w-[280px]">
               <div className="flex flex-col gap-4 mt-8">
-                {navItems.map((item) => (
+                {isAuthenticated && navItems.map((item) => (
                   <Button
                     key={item.path}
                     variant={isActive(item.path) ? "secondary" : "ghost"}
@@ -92,27 +125,51 @@ export default function Navbar() {
                   </Button>
                 ))}
                 <div className="border-t pt-4 space-y-2">
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => {
-                      setLocation("/signin");
-                      setIsOpen(false);
-                    }}
-                    data-testid="button-mobile-sign-in"
-                  >
-                    Sign In
-                  </Button>
-                  <Button
-                    className="w-full"
-                    onClick={() => {
-                      setLocation("/create-group");
-                      setIsOpen(false);
-                    }}
-                    data-testid="button-mobile-create-group"
-                  >
-                    Create Group
-                  </Button>
+                  {isAuthenticated ? (
+                    <>
+                      <Button
+                        className="w-full"
+                        onClick={() => {
+                          setLocation("/create-group");
+                          setIsOpen(false);
+                        }}
+                        data-testid="button-mobile-create-group"
+                      >
+                        Create Group
+                      </Button>
+                      <div className="flex items-center gap-2 p-2 border rounded-md">
+                        <Avatar className="h-8 w-8">
+                          <AvatarImage src={user?.profileImageUrl || undefined} />
+                          <AvatarFallback>{getUserInitials()}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 text-sm">
+                          <div className="font-medium">{user?.firstName || user?.email}</div>
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        className="w-full gap-2"
+                        onClick={() => {
+                          window.location.href = "/api/logout";
+                        }}
+                        data-testid="button-mobile-logout"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        Log Out
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        window.location.href = "/api/login";
+                      }}
+                      data-testid="button-mobile-sign-in"
+                    >
+                      Sign In
+                    </Button>
+                  )}
                 </div>
               </div>
             </SheetContent>
