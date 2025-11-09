@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRoute } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { Group, GroupMember } from "@shared/schema";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { DollarSign, Users, Calendar, Settings } from "lucide-react";
-import { addMonths } from "date-fns";
+import { generatePayoutSchedule } from "@/lib/payoutSchedule";
 
 export default function GroupDetails() {
   const [, params] = useRoute("/group/:id");
@@ -40,6 +40,12 @@ export default function GroupDetails() {
       return response.json();
     },
   });
+
+  // Generate payout schedule from real data
+  const payoutSchedule = useMemo(() => {
+    if (!group || !members) return [];
+    return generatePayoutSchedule(group, members);
+  }, [group, members]);
 
   if (groupLoading || !group) {
     return (
@@ -78,57 +84,6 @@ export default function GroupDetails() {
     },
   ];
 
-  const baseDate = new Date("2025-09-01");
-  const mockSchedule = [
-    {
-      id: "1",
-      memberName: "Sarah Johnson",
-      date: baseDate,
-      amount: 3000,
-      isCompleted: true,
-      isNext: false,
-    },
-    {
-      id: "2",
-      memberName: "Marcus Williams",
-      date: addMonths(baseDate, 1),
-      amount: 3000,
-      isCompleted: true,
-      isNext: false,
-    },
-    {
-      id: "3",
-      memberName: "Keisha Thompson",
-      date: addMonths(baseDate, 2),
-      amount: 3000,
-      isCompleted: false,
-      isNext: true,
-    },
-    {
-      id: "4",
-      memberName: "Devon Brown",
-      date: addMonths(baseDate, 3),
-      amount: 3000,
-      isCompleted: false,
-      isNext: false,
-    },
-    {
-      id: "5",
-      memberName: "Lisa Chen",
-      date: addMonths(baseDate, 4),
-      amount: 3000,
-      isCompleted: false,
-      isNext: false,
-    },
-    {
-      id: "6",
-      memberName: "Andre Williams",
-      date: addMonths(baseDate, 5),
-      amount: 3000,
-      isCompleted: false,
-      isNext: false,
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -267,8 +222,42 @@ export default function GroupDetails() {
             totalMembers={group.totalMembers}
           />
 
-          <TabsContent value="schedule">
-            <PayoutCalendar schedule={mockSchedule} />
+          <TabsContent value="schedule" className="space-y-4">
+            {members.length < group.totalMembers && members.length > 0 && (
+              <div className="bg-primary/10 border border-primary/20 rounded-lg p-4" data-testid="banner-roster-status">
+                <p className="text-sm">
+                  <strong className="font-semibold">{members.length} of {group.totalMembers} spots filled</strong>
+                  {" — "}Schedule shows {payoutSchedule.length} payout{payoutSchedule.length !== 1 ? 's' : ''} for current members. 
+                  The schedule will expand as you add more members.
+                </p>
+              </div>
+            )}
+            
+            {members.length === group.totalMembers && (
+              <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-4" data-testid="banner-roster-complete">
+                <p className="text-sm">
+                  <strong className="font-semibold">Roster complete!</strong>
+                  {" "}All {group.totalMembers} member slots are filled. Ready to start contributions.
+                </p>
+              </div>
+            )}
+            
+            {payoutSchedule.length > 0 ? (
+              <PayoutCalendar schedule={payoutSchedule} />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Payout Schedule</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-center py-8 text-muted-foreground" data-testid="text-no-schedule">
+                    {members.length === 0 
+                      ? "Add members to generate a payout schedule"
+                      : "Schedule unavailable. Please check group settings."}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="activity">
