@@ -12,7 +12,7 @@ export default function PaymentStatusBadge({ status, className = "" }: PaymentSt
       label: "Paid",
       variant: "default" as const,
       icon: CheckCircle,
-      className: "bg-primary text-primary-foreground",
+      className: "bg-[hsl(145,100%,35%)] text-white dark:bg-[hsl(145,100%,40%)]",
     },
     pending: {
       label: "Pending",
