@@ -58,15 +58,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/groups', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      console.log("Creating group with data:", JSON.stringify(req.body, null, 2));
+      console.log("User ID:", userId);
+      
       const groupData = insertGroupSchema.parse({
         ...req.body,
         createdById: userId,
       });
       
+      console.log("Parsed group data:", JSON.stringify(groupData, null, 2));
       const group = await storage.createGroup(groupData);
       res.status(201).json(group);
     } catch (error) {
       if (error instanceof z.ZodError) {
+        console.error("Zod validation error:", JSON.stringify(error.errors, null, 2));
         return res.status(400).json({ message: "Invalid group data", errors: error.errors });
       }
       console.error("Error creating group:", error);

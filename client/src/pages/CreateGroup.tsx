@@ -43,7 +43,7 @@ export default function CreateGroup() {
         startDate: new Date(data.startDate).toISOString(),
         status: 'active',
       };
-      return await apiRequest('/api/groups', 'POST', groupData);
+      return await apiRequest('POST', '/api/groups', groupData);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/groups'] });

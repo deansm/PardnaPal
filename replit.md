@@ -1,0 +1,126 @@
+# Pardner - Jamaican Savings Circle Management App
+
+## Overview
+
+Pardner is a mobile-first web application for managing Jamaican-style pardner groups (Rotating Savings and Credit Associations/ROSCAs). The platform facilitates secure, transparent money pooling among trusted friends and family, with features for contribution tracking, automated reminders, and flexible payout scheduling. Built with a focus on cultural relevance and financial trust-building, the app supports multiple concurrent groups and provides comprehensive financial oversight.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## Recent Changes (November 9, 2025)
+
+### Security Fixes
+1. **Authorization on Member Routes**: Added group ownership verification to GET/POST `/api/groups/:id/members` - now checks if user owns the group before allowing access
+2. **Authorization on Payment Routes**: Added group ownership verification to GET `/api/groups/:id/payments` and POST `/api/payments` - prevents cross-tenant data access
+3. **Payment Update Security**: Created dedicated `updatePaymentSchema` that excludes `groupId` and `memberId` fields to prevent mass-assignment attacks and payment reassignment
+4. **Payment Patch Authorization**: PATCH `/api/payments/:id` now verifies group ownership before allowing updates
+
+### Bug Fixes
+1. **API Request Parameter Order**: Fixed `apiRequest` call in CreateGroup.tsx - was calling `apiRequest(url, method, data)` instead of correct order `apiRequest(method, url, data)`
+2. **Date Validation**: Updated `insertGroupSchema` to use `z.coerce.date()` for `startDate` and `endDate` fields to properly accept ISO date strings from frontend
+3. **Storage Interface**: Added `getPayment(id)` method to storage interface for fetching individual payments
+
+### Security Model
+- All group/member/payment routes verify that `req.user.claims.sub` matches `group.createdById`
+- Returns 403 Forbidden if user doesn't own the group
+- Returns 404 if resource doesn't exist
+- All write operations validated with Zod schemas before database operations
+- Payment updates cannot change `groupId` or `memberId` to prevent data integrity issues
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework**: React with TypeScript using Vite as the build tool and development server.
+
+**UI Component System**: Shadcn/ui component library (New York style) with Radix UI primitives for accessibility. Components are customizable through Tailwind CSS with support for light/dark themes via CSS variables.
+
+**Routing**: Wouter for client-side routing, providing a lightweight alternative to React Router.
+
+**State Management**: 
+- TanStack Query (React Query) for server state management with custom query client configuration
+- React hooks for local component state
+- Query invalidation patterns for cache management after mutations
+
+**Styling Approach**:
+- Tailwind CSS with custom design tokens following Material Design principles adapted for fintech
+- Custom color system using HSL values with CSS variables for theming
+- Typography: Inter (primary) and Space Grotesk (accent) from Google Fonts
+- Mobile-first responsive design with specific breakpoints (md: 768px, lg: 1024px)
+- Custom utility classes for elevation effects (hover-elevate, active-elevate-2)
+
+**Form Handling**: React Hook Form with Zod schema validation via @hookform/resolvers for type-safe form management.
+
+### Backend Architecture
+
+**Server Framework**: Express.js running on Node.js with TypeScript.
+
+**Authentication**: 
+- OpenID Connect (OIDC) integration with Replit Auth
+- Passport.js for authentication strategy implementation
+- Session-based authentication using express-session with PostgreSQL session store
+- Session persistence with 7-day TTL
+- Token refresh mechanism for maintaining user sessions
+
+**API Design**:
+- RESTful endpoints under `/api` prefix
+- Authentication middleware (`isAuthenticated`) protecting all data routes
+- User context injection via Passport (req.user.claims.sub for user ID)
+- Structured error responses with HTTP status codes
+- Request logging middleware for API endpoints
+
+**Database Layer**:
+- Drizzle ORM for type-safe database operations
+- Neon serverless PostgreSQL adapter for connection pooling
+- WebSocket-based connections for serverless compatibility
+- Schema-first design with Zod integration for runtime validation
+
+### Data Storage
+
+**Database**: PostgreSQL (via Neon serverless) with the following schema structure:
+
+**Core Tables**:
+- `users`: User profiles with email, name, and profile image (Replit Auth integration)
+- `groups`: Pardner group definitions with contribution amounts, frequency, member count, dates, status, and payout method
+- `group_members`: Join table linking users to groups with role assignments (banker/member) and status tracking
+- `payments`: Payment records with amounts, due dates, status (pending/paid/late), and optional transaction metadata
+- `payouts`: Payout distribution records with recipient, amount, scheduled/actual dates, and status
+- `sessions`: Session storage for authentication (connect-pg-simple)
+
+**Indexes**: Session expiration index for efficient cleanup queries.
+
+**Schema Management**: 
+- Drizzle Kit for migrations (output to ./migrations)
+- Push-based deployment via `db:push` script
+- Type inference from schema for compile-time safety
+
+### External Dependencies
+
+**Payment Integrations** (Planned):
+- PayPal, Venmo, Cash App, Zelle, bank transfer integrations
+- Manual payment recording system as fallback
+
+**Notification Systems** (Planned):
+- Push notifications for payment reminders
+- SMS notifications via third-party service (TBD)
+- Email notifications
+
+**Cloud Infrastructure**:
+- Replit hosting environment with integrated development tools
+- Neon serverless PostgreSQL for database hosting
+- WebSocket support for real-time database connections
+
+**Development Tools**:
+- Vite plugins: React, runtime error overlay, Replit-specific plugins (cartographer, dev banner)
+- ESBuild for production server bundling
+- TypeScript compiler for type checking (noEmit mode)
+
+**Authentication**:
+- Replit OIDC provider for user authentication
+- Session management via connect-pg-simple with PostgreSQL backing
+
+**Design System**:
+- Google Fonts API for Inter and Space Grotesk typography
+- Custom Jamaican-inspired color palette with vibrant accents
+- Accessibility-first components via Radix UI primitives

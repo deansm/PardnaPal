@@ -55,7 +55,10 @@ export const groups = pgTable("groups", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertGroupSchema = createInsertSchema(groups).omit({
+export const insertGroupSchema = createInsertSchema(groups, {
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date().optional().nullable(),
+}).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
