@@ -3,10 +3,8 @@ import Hero from "@/components/Hero";
 import FeatureSection from "@/components/FeatureSection";
 import HowItWorks from "@/components/HowItWorks";
 import { Button } from "@/components/ui/button";
-import { useLocation } from "wouter";
 
 export default function LandingPage() {
-  const [, setLocation] = useLocation();
 
   return (
     <div className="min-h-screen">
@@ -27,8 +25,7 @@ export default function LandingPage() {
             size="lg"
             className="gap-2"
             onClick={() => {
-              console.log("Get Started Now clicked");
-              setLocation("/dashboard");
+              window.location.href = "/api/login";
             }}
             data-testid="button-cta-get-started"
           >

@@ -20,6 +20,7 @@ Preferred communication style: Simple, everyday language.
 1. **API Request Parameter Order**: Fixed `apiRequest` call in CreateGroup.tsx - was calling `apiRequest(url, method, data)` instead of correct order `apiRequest(method, url, data)`
 2. **Date Validation**: Updated `insertGroupSchema` to use `z.coerce.date()` for `startDate` and `endDate` fields to properly accept ISO date strings from frontend
 3. **Storage Interface**: Added `getPayment(id)` method to storage interface for fetching individual payments
+4. **Landing Page CTA 404 Error**: Fixed "Get Started Free" buttons in Hero and LandingPage components - changed from navigating to `/dashboard` (causing 404 for unauthenticated users) to redirecting to `/api/login` to initiate Replit Auth flow
 
 ### Security Model
 - All group/member/payment routes verify that `req.user.claims.sub` matches `group.createdById`

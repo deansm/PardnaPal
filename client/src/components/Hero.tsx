@@ -1,10 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Shield, Users, TrendingUp, ArrowRight } from "lucide-react";
-import { useLocation } from "wouter";
 import heroImage from "@assets/generated_images/Community_trust_circle_hero_63472589.png";
 
 export default function Hero() {
-  const [, setLocation] = useLocation();
 
   return (
     <div className="relative overflow-hidden">
@@ -28,8 +26,7 @@ export default function Hero() {
                 size="lg"
                 className="gap-2 text-base"
                 onClick={() => {
-                  console.log("Get Started clicked");
-                  setLocation("/dashboard");
+                  window.location.href = "/api/login";
                 }}
                 data-testid="button-get-started"
               >
