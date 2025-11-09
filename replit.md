@@ -28,6 +28,15 @@ Preferred communication style: Simple, everyday language.
 2. **Activity Page**: Created dedicated Activity.tsx page displaying payment statistics, total contributions, pending payments, and payment history timeline with group filtering
 3. **Invite Member Dialog**: Created InviteMemberDialog component that allows group owners to invite members with name (required), email (optional), and phone (optional). Dialog validates capacity and prevents invites when group is full
 4. **Real Data in Group Details**: Updated GroupDetails page to fetch real group and member data from API instead of using mock data. Shows accurate member counts and group information
+5. **Payout Calendar**: Implemented dynamic payout schedule generation that:
+   - Calculates payout dates based on group start date and payment frequency (weekly, bi-weekly, monthly)
+   - Assigns payouts to members in rotation order based on position
+   - Shows only confirmed members (no duplicates when roster is partial)
+   - Displays progressive status banners ("X of Y spots filled" vs "Roster complete!")
+   - Auto-expands as new members join
+   - Respects group end date boundary
+   - Marks past payouts as completed and identifies next upcoming payout
+   - Payout amounts remain anchored to totalMembers (handAmount × totalMembers)
 
 ### Security Model
 - All group/member/payment routes verify that `req.user.claims.sub` matches `group.createdById`
