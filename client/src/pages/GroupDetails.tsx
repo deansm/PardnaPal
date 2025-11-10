@@ -245,7 +245,7 @@ export default function GroupDetails() {
           </TabsContent>
 
           <TabsContent value="chat">
-            <GroupChat groupId={parseInt(groupId)} isCreator={group.createdById === user?.id} />
+            <GroupChat groupId={parseInt(groupId)} creatorId={group.createdById} />
           </TabsContent>
         </Tabs>
       </div>

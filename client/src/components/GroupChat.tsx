@@ -15,14 +15,14 @@ import { format } from "date-fns";
 
 interface GroupChatProps {
   groupId: number;
-  isCreator: boolean;
+  creatorId: string;
 }
 
 interface MessageWithUser extends Message {
   user?: User;
 }
 
-export default function GroupChat({ groupId, isCreator }: GroupChatProps) {
+export default function GroupChat({ groupId, creatorId }: GroupChatProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [newMessage, setNewMessage] = useState("");
@@ -30,6 +30,8 @@ export default function GroupChat({ groupId, isCreator }: GroupChatProps) {
   const messagesTabRef = useRef<HTMLDivElement>(null);
   const announcementsTabRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WebSocket | null>(null);
+
+  const isCreator = user?.id === creatorId;
 
   const { data: messages = [], isLoading } = useQuery<MessageWithUser[]>({
     queryKey: ["/api/groups", groupId, "messages"],
