@@ -2,6 +2,7 @@ import Navbar from "@/components/Navbar";
 import DashboardStats from "@/components/DashboardStats";
 import GroupCard from "@/components/GroupCard";
 import PaymentTimeline from "@/components/PaymentTimeline";
+import NextPayoutWidget from "@/components/NextPayoutWidget";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { useLocation } from "wouter";
@@ -103,7 +104,8 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div>
+          <div className="space-y-6">
+            <NextPayoutWidget />
             <PaymentTimeline payments={[]} />
           </div>
         </div>
