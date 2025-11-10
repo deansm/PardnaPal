@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Users, Menu, LogOut } from "lucide-react";
+import { Users, Menu, LogOut, Settings } from "lucide-react";
 import { useLocation } from "wouter";
 import { useState } from "react";
 import {
@@ -84,6 +84,14 @@ export default function Navbar() {
                   <Button
                     variant="ghost"
                     size="icon"
+                    onClick={() => setLocation("/settings")}
+                    data-testid="button-settings"
+                  >
+                    <Settings className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     onClick={() => {
                       window.location.href = "/api/logout";
                     }}
@@ -142,7 +150,13 @@ export default function Navbar() {
                       >
                         Create Group
                       </Button>
-                      <div className="flex items-center gap-2 p-2 border rounded-md">
+                      <div 
+                        className="flex items-center gap-2 p-2 border rounded-md cursor-pointer hover-elevate"
+                        onClick={() => {
+                          setLocation("/profile");
+                          setIsOpen(false);
+                        }}
+                      >
                         <Avatar className="h-8 w-8">
                           <AvatarImage src={user?.profileImageUrl || undefined} />
                           <AvatarFallback>{getUserInitials()}</AvatarFallback>
@@ -151,6 +165,18 @@ export default function Navbar() {
                           <div className="font-medium">{user?.firstName || user?.email}</div>
                         </div>
                       </div>
+                      <Button
+                        variant="outline"
+                        className="w-full gap-2"
+                        onClick={() => {
+                          setLocation("/settings");
+                          setIsOpen(false);
+                        }}
+                        data-testid="button-mobile-settings"
+                      >
+                        <Settings className="h-4 w-4" />
+                        Settings
+                      </Button>
                       <Button
                         variant="outline"
                         className="w-full gap-2"

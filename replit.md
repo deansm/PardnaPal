@@ -6,6 +6,38 @@ Pardner is a mobile-first web application designed to manage Jamaican-style pard
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (November 10, 2025)
+
+### Settings Page Implementation
+Created a comprehensive Settings page for user account management:
+
+**Features:**
+1. **Profile Information Editor**: Users can update their first name and last name
+   - Email is read-only (linked to OIDC authentication)
+   - Edit mode with save/cancel functionality
+   - Real-time validation
+2. **Account Information Display**: Shows user ID and account creation date
+3. **Danger Zone**: Placeholder for future account deletion functionality
+4. **Navigation Integration**: 
+   - Settings icon button added to desktop navbar (next to profile avatar and logout)
+   - Settings button added to mobile menu
+   - Accessible from both desktop and mobile views
+
+**Technical Details:**
+- Uses existing PATCH `/api/profile/me` endpoint
+- Proper cache invalidation after profile updates
+- Error handling with toast notifications
+- Unauthorized access redirects to login
+- Form validation for required fields
+- Loading states during save operations
+
+**UI/UX:**
+- Clean card-based layout
+- Consistent with app design system
+- Responsive mobile layout
+- Clear section separation with descriptive headers
+- Read-only email field with explanation
+
 ## System Architecture
 
 ### Frontend Architecture
