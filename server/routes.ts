@@ -52,9 +52,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Group not found" });
       }
 
-      // Check if user is the creator
+      // Check if user is the creator or a member (without fetching all members)
       const userId = req.user.claims.sub;
-      if (group.createdById !== userId) {
+      const isCreator = group.createdById === userId;
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      
+      if (!isCreator && !isMember) {
         return res.status(403).json({ message: "Forbidden" });
       }
 
@@ -95,15 +98,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const groupId = parseInt(req.params.id);
       const userId = req.user.claims.sub;
       
-      // Verify user owns the group
+      // Verify user is the creator or a member (without fetching all members first)
       const group = await storage.getGroup(groupId);
       if (!group) {
         return res.status(404).json({ message: "Group not found" });
       }
-      if (group.createdById !== userId) {
+      
+      const isCreator = group.createdById === userId;
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      
+      if (!isCreator && !isMember) {
         return res.status(403).json({ message: "Forbidden" });
       }
       
+      // Only fetch members after authorization check passes
       const members = await storage.getGroupMembers(groupId);
       res.json(members);
     } catch (error) {
@@ -413,6 +421,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching invitations:", error);
       res.status(500).json({ message: "Failed to fetch invitations" });
+    }
+  });
+
+  // Get group details for pending invitation (allows invited users to view agreement)
+  app.get('/api/invitations/:id/group', isAuthenticated, async (req: any, res) => {
+    try {
+      const invitationId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      const invitation = await storage.getInvitation(invitationId);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+      
+      // Verify this invitation is for the current user
+      const isForUser = invitation.invitedUserId === userId ||
+                        invitation.invitedEmail === user?.email;
+      
+      if (!isForUser) {
+        return res.status(403).json({ message: "This invitation is not for you" });
+      }
+      
+      // Get group details
+      const group = await storage.getGroup(invitation.groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      res.json(group);
+    } catch (error) {
+      console.error("Error fetching group for invitation:", error);
+      res.status(500).json({ message: "Failed to fetch group details" });
     }
   });
 

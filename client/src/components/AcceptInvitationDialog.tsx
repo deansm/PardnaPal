@@ -47,7 +47,7 @@ export default function AcceptInvitationDialog({
   const [agreementAccepted, setAgreementAccepted] = useState(false);
 
   const { data: group, isLoading } = useQuery<Group>({
-    queryKey: ["/api/groups", String(groupId)],
+    queryKey: [`/api/invitations/${invitationId}/group`],
     enabled: open,
   });
 

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -486,11 +487,11 @@ export default function CreateGroup() {
                   </div>
 
                   <div className="flex items-start space-x-3 p-4 border rounded-lg">
-                    <Switch
+                    <Checkbox
                       id="agreement"
                       checked={agreementAccepted}
                       onCheckedChange={setAgreementAccepted}
-                      data-testid="switch-agreement"
+                      data-testid="checkbox-accept-agreement"
                     />
                     <div className="space-y-1">
                       <Label htmlFor="agreement" className="text-sm font-medium leading-none cursor-pointer">
@@ -528,7 +529,7 @@ export default function CreateGroup() {
                   <Button 
                     onClick={handleSubmit} 
                     className="gap-2" 
-                    data-testid="button-create"
+                    data-testid="button-create-group"
                     disabled={createGroupMutation.isPending || !agreementAccepted}
                   >
                     <Check className="h-4 w-4" />

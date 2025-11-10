@@ -49,6 +49,7 @@ export interface IStorage {
   // Group member operations
   getGroupMembers(groupId: number): Promise<GroupMember[]>;
   getGroupMember(id: number): Promise<GroupMember | undefined>;
+  isUserGroupMember(groupId: number, userId: string): Promise<boolean>;
   createGroupMember(member: InsertGroupMember): Promise<GroupMember>;
   updateGroupMember(id: number, member: Partial<InsertGroupMember>): Promise<GroupMember | undefined>;
   deleteGroupMember(id: number): Promise<void>;
@@ -160,6 +161,15 @@ export class DatabaseStorage implements IStorage {
   async getGroupMember(id: number): Promise<GroupMember | undefined> {
     const [member] = await db.select().from(groupMembers).where(eq(groupMembers.id, id));
     return member;
+  }
+
+  async isUserGroupMember(groupId: number, userId: string): Promise<boolean> {
+    const [member] = await db
+      .select()
+      .from(groupMembers)
+      .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)))
+      .limit(1);
+    return !!member;
   }
 
   async createGroupMember(memberData: InsertGroupMember): Promise<GroupMember> {
