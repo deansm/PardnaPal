@@ -209,4 +209,5 @@ Key features include:
 - **Authentication**: Replit OIDC provider for user authentication, Passport.js, express-session, connect-pg-simple.
 - **Development Tools**: Vite, Drizzle Kit, ESBuild, TypeScript.
 - **Design System**: Shadcn/ui, Radix UI, Tailwind CSS, Google Fonts (Inter, Space Grotesk).
-- **Planned Integrations**: PayPal, Venmo, Cash App, Zelle, bank transfers (for payments); third-party services for SMS and email notifications.
+- **Planned Integrations**: PayPal, Venmo, Cash App, Zelle, bank transfers (for payments).
+- **Note on SMS/Email**: Twilio SMS integration was considered but user opted for in-app notifications only. SMS reminders can be added later if needed.

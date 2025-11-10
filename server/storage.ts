@@ -43,7 +43,7 @@ import {
   type InsertVideoMeeting,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, or, inArray } from "drizzle-orm";
+import { eq, and, desc, or, inArray, between, gte, lte } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -69,11 +69,13 @@ export interface IStorage {
   getPayment(id: number): Promise<Payment | undefined>;
   getPaymentsByGroupId(groupId: number): Promise<Payment[]>;
   getPaymentsByMemberId(memberId: number): Promise<Payment[]>;
+  getPaymentsDueBetween(startDate: Date, endDate: Date): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: number, payment: Partial<InsertPayment>): Promise<Payment | undefined>;
   
   // Payout operations
   getPayoutsByGroupId(groupId: number): Promise<Payout[]>;
+  getPayoutsScheduledBetween(startDate: Date, endDate: Date): Promise<Payout[]>;
   createPayout(payout: InsertPayout): Promise<Payout>;
   updatePayout(id: number, payout: Partial<InsertPayout>): Promise<Payout | undefined>;
   
@@ -257,6 +259,19 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(payments).where(eq(payments.memberId, memberId)).orderBy(desc(payments.dueDate));
   }
 
+  async getPaymentsDueBetween(startDate: Date, endDate: Date): Promise<Payment[]> {
+    return await db
+      .select()
+      .from(payments)
+      .where(
+        and(
+          gte(payments.dueDate, startDate),
+          lte(payments.dueDate, endDate)
+        )
+      )
+      .orderBy(payments.dueDate);
+  }
+
   async createPayment(paymentData: InsertPayment): Promise<Payment> {
     const [payment] = await db.insert(payments).values(paymentData).returning();
     return payment;
@@ -274,6 +289,20 @@ export class DatabaseStorage implements IStorage {
   // Payout operations
   async getPayoutsByGroupId(groupId: number): Promise<Payout[]> {
     return await db.select().from(payouts).where(eq(payouts.groupId, groupId)).orderBy(desc(payouts.scheduledDate));
+  }
+
+  async getPayoutsScheduledBetween(startDate: Date, endDate: Date): Promise<Payout[]> {
+    return await db
+      .select()
+      .from(payouts)
+      .where(
+        and(
+          gte(payouts.scheduledDate, startDate),
+          lte(payouts.scheduledDate, endDate),
+          eq(payouts.status, 'scheduled')
+        )
+      )
+      .orderBy(payouts.scheduledDate);
   }
 
   async createPayout(payoutData: InsertPayout): Promise<Payout> {

@@ -966,6 +966,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Reminder system endpoint - can be called by a scheduler/cron job
+  app.post('/api/reminders/check', isAuthenticated, async (req: any, res) => {
+    try {
+      const { reminderService } = await import('./reminders');
+      const results = await reminderService.runAllReminderChecks();
+      res.json({
+        success: true,
+        paymentReminders: results.paymentReminders,
+        payoutReminders: results.payoutReminders,
+        message: `Sent ${results.paymentReminders} payment reminders and ${results.payoutReminders} payout reminders`,
+      });
+    } catch (error) {
+      console.error("Error running reminder checks:", error);
+      res.status(500).json({ message: "Failed to run reminder checks" });
+    }
+  });
+
   // Video meeting routes
   app.get('/api/groups/:groupId/meetings', isAuthenticated, async (req: any, res) => {
     try {
