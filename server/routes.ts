@@ -514,8 +514,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Member metrics routes
   app.get('/api/users/:userId/metrics', isAuthenticated, async (req: any, res) => {
     try {
-      const { userId } = req.params;
+      let { userId } = req.params;
       const requestingUserId = req.user.claims.sub;
+      
+      // Handle "me" as a special case to fetch own metrics
+      if (userId === "me") {
+        userId = requestingUserId;
+      }
       
       // Users can only view their own metrics
       if (userId !== requestingUserId) {
