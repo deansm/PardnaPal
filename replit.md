@@ -8,6 +8,50 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (November 10, 2025)
 
+### In-App Messaging System Implementation
+Implemented a complete real-time messaging system for group communication:
+
+**Features:**
+1. **Group Chat**: Real-time messaging for group members with WebSocket integration
+   - Messages appear instantly for all connected users
+   - Separate tabs for regular messages and announcements
+   - Auto-scroll to latest messages
+   - Profile avatars with fallback to initials
+2. **Announcements Channel**: Creator-only broadcast channel
+   - Only group creators can send announcements
+   - Backend enforces creator restriction
+   - Visual distinction with badge and megaphone icon
+   - Separate view from regular messages
+3. **Message Management**: Complete CRUD operations for messages
+   - Create messages/announcements via API
+   - Retrieve message history
+   - Real-time notification fan-out to all group members
+
+**Technical Details:**
+- Database: `messages` table with groupId, userId, content, isAnnouncement, createdAt
+- Indexes on (groupId, createdAt) for efficient queries
+- Backend API: POST/GET `/api/groups/:id/messages` with Zod validation
+- WebSocket: Authenticated connections, per-group broadcasting, cache invalidation
+- Frontend: GroupChat component with TanStack Query + WebSocket hooks
+- Authorization: Backend enforces group membership for messages, creator-only for announcements
+- Auto-scroll: Separate refs for Messages and Announcements tabs
+- Profile images: AvatarImage with AvatarFallback for better UX
+
+**UI/UX:**
+- Integrated into GroupDetails page as "Chat" tab
+- Two-tab interface: Messages and Announcements
+- Mobile-responsive design
+- Keyboard support (Enter to send)
+- Loading states and error handling
+- Disabled input for non-creators on Announcements tab
+
+**Testing:**
+- End-to-end Playwright test passed
+- Verified message sending/receiving
+- Confirmed announcement creator restriction
+- Tested tab separation (messages vs announcements)
+- Real-time updates working correctly
+
 ### Settings Page Implementation
 Created a comprehensive Settings page for user account management:
 
@@ -47,7 +91,7 @@ The frontend is built with React and TypeScript, using Vite for bundling. It lev
 The backend uses Express.js on Node.js with TypeScript. Authentication is managed via OpenID Connect (OIDC) integration with Replit Auth and Passport.js, utilizing session-based authentication with a PostgreSQL session store. The API is RESTful, protected by authentication middleware, and provides structured error responses. Drizzle ORM is used for type-safe database interactions with Neon serverless PostgreSQL, employing a schema-first design and Zod for runtime validation.
 
 ### Data Storage
-The project uses PostgreSQL (Neon serverless) with a schema including `users`, `groups`, `group_members`, `payments`, `payouts`, and `sessions` tables. Drizzle Kit manages migrations, and the schema is designed for type inference and compile-time safety. Key features include the tracking of group definitions, member roles, payment records, payout distributions, and user sessions.
+The project uses PostgreSQL (Neon serverless) with a schema including `users`, `groups`, `group_members`, `payments`, `payouts`, `messages`, `notifications`, `video_meetings`, and `sessions` tables. Drizzle Kit manages migrations, and the schema is designed for type inference and compile-time safety. Key features include the tracking of group definitions, member roles, payment records, payout distributions, real-time messaging, notifications, video meetings, and user sessions.
 
 ### UI/UX Decisions
 The application features a 4-step wizard for group creation with digital agreement acceptance, flexible payout method selection (Fixed Rotation, Random Draw, Bidding), and an optional banker rotation toggle. Invitation acceptance also includes digital agreement review. Mobile responsiveness has been prioritized across all pages with optimized grid layouts, touch targets, and typography adjustments. The design incorporates a custom Jamaican-inspired color palette, Inter and Space Grotesk fonts, and accessibility-first components.
@@ -62,7 +106,10 @@ Key features include:
 - **Dashboard & Groups Pages**: Unified view of all user groups (created and joined) with search and filtering capabilities.
 - **Activity Page**: Displays payment statistics, total contributions, pending payments, and a payment history timeline.
 - **Payout Calendar**: Dynamic generation of payout schedules based on group settings, showing progressive status and upcoming payouts.
-- **Security Model**: Robust authorization checks ensure users can only access groups they own or are members of, preventing unauthorized data exposure and ensuring data integrity.
+- **In-App Messaging**: Real-time group chat with WebSocket integration, separate channels for messages and creator-only announcements, profile avatars, and auto-scroll functionality.
+- **Notifications**: Backend infrastructure for user notifications with notification fan-out to group members on key events (messages, video meetings).
+- **Video Meetings**: Backend support for video meeting scheduling with notifications (UI implementation pending).
+- **Security Model**: Robust authorization checks ensure users can only access groups they own or are members of, preventing unauthorized data exposure and ensuring data integrity. Creator-only restrictions enforced for announcements and sensitive operations.
 
 ## External Dependencies
 
