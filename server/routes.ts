@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupWebSocketServer, wsServer } from "./websocket";
 import { 
   insertGroupSchema, 
   insertGroupMemberSchema, 
@@ -11,7 +12,12 @@ import {
   insertInvitationSchema,
   updateInvitationSchema,
   insertMemberMetricSchema,
-  insertPaymentEventSchema
+  insertPaymentEventSchema,
+  insertMessageSchema,
+  updateMessageSchema,
+  insertNotificationSchema,
+  updateNotificationSchema,
+  insertVideoMeetingSchema
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -727,6 +733,325 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Messaging routes
+  app.get('/api/groups/:groupId/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      
+      // Verify user is creator or member
+      const group = await storage.getGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      const isCreator = group.createdById === userId;
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      
+      if (!isCreator && !isMember) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const messages = await storage.getMessagesByGroupId(groupId, limit);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post('/api/groups/:groupId/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      
+      // Verify user is creator or member
+      const group = await storage.getGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      const isCreator = group.createdById === userId;
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      
+      if (!isCreator && !isMember) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      // Only group creator can send announcements
+      if (req.body.messageType === 'announcement' && !isCreator) {
+        return res.status(403).json({ message: "Only group creator can send announcements" });
+      }
+      
+      const messageData = insertMessageSchema.parse({
+        ...req.body,
+        groupId,
+        userId,
+      });
+      
+      const message = await storage.createMessage(messageData);
+      
+      // Create notifications for all group members AND the group creator (except sender)
+      const members = await storage.getGroupMembers(groupId);
+      const recipientIds = new Set<string>();
+      
+      // Add all members with userIds
+      members.forEach(member => {
+        if (member.userId && member.userId !== userId) {
+          recipientIds.add(member.userId);
+        }
+      });
+      
+      // Always include group creator (unless they're the sender)
+      if (group.createdById !== userId) {
+        recipientIds.add(group.createdById);
+      }
+      
+      const notificationPromises = Array.from(recipientIds).map(recipientId => 
+        storage.createNotification({
+          userId: recipientId,
+          groupId,
+          type: req.body.messageType === 'announcement' ? 'announcement' : 'group_message',
+          title: req.body.messageType === 'announcement' ? 'New Announcement' : 'New Message',
+          message: `${req.body.messageType === 'announcement' ? 'Announcement' : 'Message'} in ${group.name}`,
+          actionUrl: `/group/${groupId}`,
+          metadata: { messageId: message.id },
+          isRead: false,
+        })
+      );
+      
+      await Promise.all(notificationPromises);
+      
+      // Broadcast new message to WebSocket clients
+      if (wsServer) {
+        wsServer.broadcastMessage(groupId, message);
+      }
+      
+      res.status(201).json(message);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid message data", errors: error.errors });
+      }
+      console.error("Error creating message:", error);
+      res.status(500).json({ message: "Failed to create message" });
+    }
+  });
+
+  app.patch('/api/messages/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const messageId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      const message = await storage.getMessage(messageId);
+      if (!message) {
+        return res.status(404).json({ message: "Message not found" });
+      }
+      
+      // Only message author can edit
+      if (message.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const messageData = updateMessageSchema.parse(req.body);
+      const updatedMessage = await storage.updateMessage(messageId, messageData);
+      
+      // Broadcast message update to WebSocket clients
+      if (wsServer && updatedMessage) {
+        wsServer.broadcastMessageUpdate(message.groupId, updatedMessage);
+      }
+      
+      res.json(updatedMessage);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid message data", errors: error.errors });
+      }
+      console.error("Error updating message:", error);
+      res.status(500).json({ message: "Failed to update message" });
+    }
+  });
+
+  app.delete('/api/messages/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const messageId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      const message = await storage.getMessage(messageId);
+      if (!message) {
+        return res.status(404).json({ message: "Message not found" });
+      }
+      
+      // Verify user is message author or group creator
+      const group = await storage.getGroup(message.groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      const isAuthor = message.userId === userId;
+      const isGroupCreator = group.createdById === userId;
+      
+      if (!isAuthor && !isGroupCreator) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      await storage.deleteMessage(messageId);
+      
+      // Broadcast message deletion to WebSocket clients
+      if (wsServer) {
+        wsServer.broadcastMessageDeletion(message.groupId, messageId);
+      }
+      
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting message:", error);
+      res.status(500).json({ message: "Failed to delete message" });
+    }
+  });
+
+  // Notification routes
+  app.get('/api/notifications', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      
+      const notifications = await storage.getNotificationsByUserId(userId, limit);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get('/api/notifications/unread-count', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const count = await storage.getUnreadNotificationCount(userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ message: "Failed to fetch unread count" });
+    }
+  });
+
+  app.patch('/api/notifications/:id/read', isAuthenticated, async (req: any, res) => {
+    try {
+      const notificationId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      const notification = await storage.getNotification(notificationId);
+      if (!notification) {
+        return res.status(404).json({ message: "Notification not found" });
+      }
+      
+      if (notification.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      await storage.markNotificationAsRead(notificationId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ message: "Failed to mark notification as read" });
+    }
+  });
+
+  app.patch('/api/notifications/read-all', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.markAllNotificationsAsRead(userId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking all notifications as read:", error);
+      res.status(500).json({ message: "Failed to mark all notifications as read" });
+    }
+  });
+
+  // Video meeting routes
+  app.get('/api/groups/:groupId/meetings', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      
+      // Verify user is creator or member
+      const group = await storage.getGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      const isCreator = group.createdById === userId;
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      
+      if (!isCreator && !isMember) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const meetings = await storage.getVideoMeetingsByGroupId(groupId);
+      res.json(meetings);
+    } catch (error) {
+      console.error("Error fetching meetings:", error);
+      res.status(500).json({ message: "Failed to fetch meetings" });
+    }
+  });
+
+  app.post('/api/groups/:groupId/meetings', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      
+      // Verify user is creator or member
+      const group = await storage.getGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      const isCreator = group.createdById === userId;
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      
+      if (!isCreator && !isMember) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const meetingData = insertVideoMeetingSchema.parse({
+        ...req.body,
+        groupId,
+        createdBy: userId,
+      });
+      
+      const meeting = await storage.createVideoMeeting(meetingData);
+      
+      // Create notifications for all group members
+      const members = await storage.getGroupMembers(groupId);
+      const notificationPromises = members
+        .filter(member => member.userId)
+        .map(member => 
+          storage.createNotification({
+            userId: member.userId!,
+            groupId,
+            type: 'announcement',
+            title: 'New Meeting Scheduled',
+            message: `A new meeting has been scheduled for ${group.name}`,
+            actionUrl: `/group/${groupId}`,
+            metadata: { meetingId: meeting.id },
+            isRead: false,
+          })
+        );
+      
+      await Promise.all(notificationPromises);
+      
+      res.status(201).json(meeting);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid meeting data", errors: error.errors });
+      }
+      console.error("Error creating meeting:", error);
+      res.status(500).json({ message: "Failed to create meeting" });
+    }
+  });
+
   const httpServer = createServer(app);
+  
+  // Setup WebSocket server for real-time messaging
+  setupWebSocketServer(httpServer);
+  
   return httpServer;
 }

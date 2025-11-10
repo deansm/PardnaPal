@@ -272,3 +272,87 @@ export const insertGroupAgreementSchema = createInsertSchema(groupAgreements).om
 
 export type InsertGroupAgreement = z.infer<typeof insertGroupAgreementSchema>;
 export type GroupAgreement = typeof groupAgreements.$inferSelect;
+
+// Messages table - In-app group messaging
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  content: text("content").notNull(),
+  messageType: varchar("message_type", { length: 50 }).notNull().default('message'), // 'message', 'announcement'
+  isEdited: boolean("is_edited").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("messages_group_idx").on(table.groupId),
+  index("messages_created_at_idx").on(table.createdAt),
+]);
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateMessageSchema = insertMessageSchema.partial().omit({
+  groupId: true,
+  userId: true,
+  messageType: true,
+});
+
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type UpdateMessage = z.infer<typeof updateMessageSchema>;
+export type Message = typeof messages.$inferSelect;
+
+// Notifications table - User notifications and reminders
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  groupId: integer("group_id").references(() => groups.id, { onDelete: 'cascade' }),
+  type: varchar("type", { length: 50 }).notNull(), // 'payment_reminder', 'payment_late', 'payout_upcoming', 'cycle_complete', 'group_message', 'announcement'
+  title: varchar("title", { length: 255 }).notNull(),
+  message: text("message").notNull(),
+  isRead: boolean("is_read").notNull().default(false),
+  actionUrl: varchar("action_url", { length: 500 }),
+  metadata: jsonb("metadata"), // Store additional data like payment_id, message_id, etc.
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("notifications_user_idx").on(table.userId),
+  index("notifications_read_idx").on(table.isRead),
+  index("notifications_created_at_idx").on(table.createdAt),
+]);
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const updateNotificationSchema = insertNotificationSchema.partial();
+
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type UpdateNotification = z.infer<typeof updateNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
+
+// Video meetings table - Track virtual group meetings
+export const videoMeetings = pgTable("video_meetings", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  createdBy: varchar("created_by").notNull().references(() => users.id),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  scheduledAt: timestamp("scheduled_at"),
+  meetingUrl: varchar("meeting_url", { length: 500 }).notNull(),
+  status: varchar("status", { length: 50 }).notNull().default('scheduled'), // 'scheduled', 'in_progress', 'completed', 'cancelled'
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("video_meetings_group_idx").on(table.groupId),
+  index("video_meetings_scheduled_at_idx").on(table.scheduledAt),
+]);
+
+export const insertVideoMeetingSchema = createInsertSchema(videoMeetings).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertVideoMeeting = z.infer<typeof insertVideoMeetingSchema>;
+export type VideoMeeting = typeof videoMeetings.$inferSelect;

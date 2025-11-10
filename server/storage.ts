@@ -9,6 +9,9 @@ import {
   memberMetrics,
   paymentEvents,
   groupAgreements,
+  messages,
+  notifications,
+  videoMeetings,
   type User,
   type UpsertUser,
   type Group,
@@ -30,6 +33,14 @@ import {
   type InsertPaymentEvent,
   type GroupAgreement,
   type InsertGroupAgreement,
+  type Message,
+  type InsertMessage,
+  type UpdateMessage,
+  type Notification,
+  type InsertNotification,
+  type UpdateNotification,
+  type VideoMeeting,
+  type InsertVideoMeeting,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, or, inArray } from "drizzle-orm";
@@ -101,6 +112,28 @@ export interface IStorage {
   // Helper methods for multi-group membership
   getGroupsByMemberUserId(userId: string): Promise<Group[]>; // Groups user is a member of (not created)
   getAllUserGroups(userId: string): Promise<Group[]>; // Both created and member of
+  
+  // Message operations
+  getMessage(id: number): Promise<Message | undefined>;
+  getMessagesByGroupId(groupId: number, limit?: number): Promise<Message[]>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  updateMessage(id: number, message: UpdateMessage): Promise<Message | undefined>;
+  deleteMessage(id: number): Promise<void>;
+  
+  // Notification operations
+  getNotification(id: number): Promise<Notification | undefined>;
+  getNotificationsByUserId(userId: string, limit?: number): Promise<Notification[]>;
+  getUnreadNotificationCount(userId: string): Promise<number>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  updateNotification(id: number, notification: UpdateNotification): Promise<Notification | undefined>;
+  markNotificationAsRead(id: number): Promise<void>;
+  markAllNotificationsAsRead(userId: string): Promise<void>;
+  
+  // Video meeting operations
+  getVideoMeeting(id: number): Promise<VideoMeeting | undefined>;
+  getVideoMeetingsByGroupId(groupId: number): Promise<VideoMeeting[]>;
+  createVideoMeeting(meeting: InsertVideoMeeting): Promise<VideoMeeting>;
+  updateVideoMeeting(id: number, meeting: Partial<InsertVideoMeeting>): Promise<VideoMeeting | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -424,6 +457,8 @@ export class DatabaseStorage implements IStorage {
         totalMembers: groups.totalMembers,
         startDate: groups.startDate,
         endDate: groups.endDate,
+        payoutMethod: groups.payoutMethod,
+        rotateBanker: groups.rotateBanker,
         status: groups.status,
         createdById: groups.createdById,
         createdAt: groups.createdAt,
@@ -466,6 +501,126 @@ export class DatabaseStorage implements IStorage {
     return Array.from(groupMap.values()).sort((a, b) => {
       return new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime();
     });
+  }
+
+  // Message operations
+  async getMessage(id: number): Promise<Message | undefined> {
+    const [message] = await db.select().from(messages).where(eq(messages.id, id));
+    return message;
+  }
+
+  async getMessagesByGroupId(groupId: number, limit?: number): Promise<Message[]> {
+    const query = db
+      .select()
+      .from(messages)
+      .where(eq(messages.groupId, groupId))
+      .orderBy(desc(messages.createdAt));
+    
+    if (limit) {
+      return await query.limit(limit);
+    }
+    return await query;
+  }
+
+  async createMessage(messageData: InsertMessage): Promise<Message> {
+    const [message] = await db.insert(messages).values(messageData).returning();
+    return message;
+  }
+
+  async updateMessage(id: number, messageData: UpdateMessage): Promise<Message | undefined> {
+    const [message] = await db
+      .update(messages)
+      .set({ ...messageData, updatedAt: new Date(), isEdited: true })
+      .where(eq(messages.id, id))
+      .returning();
+    return message;
+  }
+
+  async deleteMessage(id: number): Promise<void> {
+    await db.delete(messages).where(eq(messages.id, id));
+  }
+
+  // Notification operations
+  async getNotification(id: number): Promise<Notification | undefined> {
+    const [notification] = await db.select().from(notifications).where(eq(notifications.id, id));
+    return notification;
+  }
+
+  async getNotificationsByUserId(userId: string, limit?: number): Promise<Notification[]> {
+    const query = db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt));
+    
+    if (limit) {
+      return await query.limit(limit);
+    }
+    return await query;
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const result = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)));
+    return result.length;
+  }
+
+  async createNotification(notificationData: InsertNotification): Promise<Notification> {
+    const [notification] = await db.insert(notifications).values(notificationData).returning();
+    return notification;
+  }
+
+  async updateNotification(id: number, notificationData: UpdateNotification): Promise<Notification | undefined> {
+    const [notification] = await db
+      .update(notifications)
+      .set(notificationData)
+      .where(eq(notifications.id, id))
+      .returning();
+    return notification;
+  }
+
+  async markNotificationAsRead(id: number): Promise<void> {
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.id, id));
+  }
+
+  async markAllNotificationsAsRead(userId: string): Promise<void> {
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.userId, userId));
+  }
+
+  // Video meeting operations
+  async getVideoMeeting(id: number): Promise<VideoMeeting | undefined> {
+    const [meeting] = await db.select().from(videoMeetings).where(eq(videoMeetings.id, id));
+    return meeting;
+  }
+
+  async getVideoMeetingsByGroupId(groupId: number): Promise<VideoMeeting[]> {
+    return await db
+      .select()
+      .from(videoMeetings)
+      .where(eq(videoMeetings.groupId, groupId))
+      .orderBy(desc(videoMeetings.scheduledAt));
+  }
+
+  async createVideoMeeting(meetingData: InsertVideoMeeting): Promise<VideoMeeting> {
+    const [meeting] = await db.insert(videoMeetings).values(meetingData).returning();
+    return meeting;
+  }
+
+  async updateVideoMeeting(id: number, meetingData: Partial<InsertVideoMeeting>): Promise<VideoMeeting | undefined> {
+    const [meeting] = await db
+      .update(videoMeetings)
+      .set(meetingData)
+      .where(eq(videoMeetings.id, id))
+      .returning();
+    return meeting;
   }
 }
 
