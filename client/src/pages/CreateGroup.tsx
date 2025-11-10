@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -30,6 +31,9 @@ export default function CreateGroup() {
     contributionAmount: "",
     frequency: "",
     startDate: "",
+    endDate: "",
+    payoutMethod: "fixed",
+    rotateBanker: false,
   });
 
   const createGroupMutation = useMutation({
@@ -41,6 +45,9 @@ export default function CreateGroup() {
         paymentFrequency: data.frequency,
         totalMembers: parseInt(data.memberCount),
         startDate: new Date(data.startDate).toISOString(),
+        endDate: data.endDate ? new Date(data.endDate).toISOString() : null,
+        payoutMethod: data.payoutMethod,
+        rotateBanker: data.rotateBanker,
         status: 'active',
       };
       return await apiRequest('POST', '/api/groups', groupData);
@@ -74,7 +81,7 @@ export default function CreateGroup() {
     },
   });
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string | boolean) => {
     setFormData({ ...formData, [field]: value });
     console.log(`${field} updated:`, value);
   };
@@ -239,6 +246,49 @@ export default function CreateGroup() {
                       data-testid="input-start-date"
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="endDate">End Date (Optional)</Label>
+                    <Input
+                      id="endDate"
+                      type="date"
+                      value={formData.endDate}
+                      onChange={(e) => handleInputChange("endDate", e.target.value)}
+                      data-testid="input-end-date"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      If not set, group will run for {formData.memberCount || "N"} cycles
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="payoutMethod">Payout Method</Label>
+                    <Select
+                      value={formData.payoutMethod}
+                      onValueChange={(value) => handleInputChange("payoutMethod", value)}
+                    >
+                      <SelectTrigger id="payoutMethod" data-testid="select-payout-method">
+                        <SelectValue placeholder="Select payout method" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="fixed">Fixed Rotation - Members take turns in order</SelectItem>
+                        <SelectItem value="random">Random Draw - Winner selected randomly each cycle</SelectItem>
+                        <SelectItem value="bidding">Bidding - Members bid for their payout turn</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center justify-between space-x-2">
+                    <div className="space-y-0.5">
+                      <Label htmlFor="rotateBanker">Rotate Banker Role</Label>
+                      <p className="text-xs text-muted-foreground">
+                        Automatically rotate the banker/administrator role each cycle
+                      </p>
+                    </div>
+                    <Switch
+                      id="rotateBanker"
+                      checked={formData.rotateBanker}
+                      onCheckedChange={(checked) => handleInputChange("rotateBanker", checked)}
+                      data-testid="switch-rotate-banker"
+                    />
+                  </div>
                 </>
               )}
 
@@ -262,6 +312,26 @@ export default function CreateGroup() {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Start Date:</span>
                       <span className="font-semibold" data-testid="text-review-date">{formData.startDate || "Not set"}</span>
+                    </div>
+                    {formData.endDate && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">End Date:</span>
+                        <span className="font-semibold" data-testid="text-review-end-date">{formData.endDate}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Payout Method:</span>
+                      <span className="font-semibold" data-testid="text-review-payout-method">
+                        {formData.payoutMethod === "fixed" && "Fixed Rotation"}
+                        {formData.payoutMethod === "random" && "Random Draw"}
+                        {formData.payoutMethod === "bidding" && "Bidding"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Rotate Banker:</span>
+                      <span className="font-semibold" data-testid="text-review-rotate-banker">
+                        {formData.rotateBanker ? "Yes" : "No"}
+                      </span>
                     </div>
                     {formData.contributionAmount && formData.memberCount && (
                       <div className="flex justify-between pt-3 border-t">
