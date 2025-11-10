@@ -9,6 +9,7 @@ import PaymentTimeline from "@/components/PaymentTimeline";
 import InviteMemberDialog from "@/components/InviteMemberDialog";
 import GroupChat from "@/components/GroupChat";
 import VideoMeetings from "@/components/VideoMeetings";
+import ExportButton from "@/components/ExportButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -79,15 +80,22 @@ export default function GroupDetails() {
                 {group.description || `${group.paymentFrequency} pardner group`}
               </p>
             </div>
-            <Button
-              variant="outline"
-              className="gap-2"
-              onClick={() => console.log("Group settings clicked")}
-              data-testid="button-group-settings"
-            >
-              <Settings className="h-4 w-4" />
-              Settings
-            </Button>
+            <div className="flex items-center gap-2">
+              <ExportButton
+                type="group"
+                group={group}
+                members={members}
+              />
+              <Button
+                variant="outline"
+                className="gap-2"
+                onClick={() => console.log("Group settings clicked")}
+                data-testid="button-group-settings"
+              >
+                <Settings className="h-4 w-4" />
+                Settings
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
