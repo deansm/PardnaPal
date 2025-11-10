@@ -93,6 +93,57 @@ Implemented a complete video meeting scheduling and management system:
 - Tested Join/Copy functionality
 - Real-time UI updates working correctly
 
+### Notification Center Implementation
+Implemented a complete in-app notification system with UI and critical backend fix:
+
+**Features:**
+1. **Notification Center Component**: Full notification management interface
+   - Compact mode for popover dropdown in navbar
+   - Full-page mode at /notifications route
+   - Unread/read segmentation with visual distinction
+   - Mark as read (individual and all)
+   - Click to navigate to action URLs
+   - Loading states with skeletons
+   - Empty state handling
+2. **Notification Bell**: Badge with real-time unread count
+   - Integrated into navbar with Popover
+   - Auto-updates when notifications change
+   - Desktop and mobile support
+3. **Notification Icons**: Lucide React icons for visual distinction
+   - payment_reminder/late: DollarSign icon
+   - payout_upcoming/cycle_complete: Target icon
+   - group_message: MessageCircle icon
+   - announcement: Megaphone icon
+   - Circular icon backgrounds (primary/10 for unread, muted for read)
+
+**Critical Backend Fix:**
+- **Auto-add creator as group member**: When a group is created, the creator is now automatically added to the group_members table in a transaction
+- Creator added as first member with: position=1, role='banker', status='active'
+- Uses user profile data for name/email
+- Fixes notification fan-out bug that prevented creators from receiving notifications
+
+**Technical Details:**
+- Database: Uses existing `notifications` table
+- Backend API: GET/PATCH endpoints for notifications
+- Transaction-based group creation ensures data consistency
+- Frontend: NotificationCenter component with TanStack Query
+- Real-time updates via query invalidation
+- Proper authorization (users only see their own notifications)
+
+**UI/UX:**
+- Popover in navbar for quick access
+- Dedicated /notifications page for full view
+- Time-relative formatting (formatDistanceToNow)
+- Responsive design for mobile and desktop
+- Consistent with app design system
+
+**Testing:**
+- End-to-end Playwright tests passed
+- Verified notification creation and delivery
+- Confirmed creator auto-add fix
+- Tested mark as read functionality
+- Validated navigation flows
+
 ### Settings Page Implementation
 Created a comprehensive Settings page for user account management:
 
@@ -148,7 +199,7 @@ Key features include:
 - **Activity Page**: Displays payment statistics, total contributions, pending payments, and a payment history timeline.
 - **Payout Calendar**: Dynamic generation of payout schedules based on group settings, showing progressive status and upcoming payouts.
 - **In-App Messaging**: Real-time group chat with WebSocket integration, separate channels for messages and creator-only announcements, profile avatars, and auto-scroll functionality.
-- **Notifications**: Backend infrastructure for user notifications with notification fan-out to group members on key events (messages, video meetings).
+- **Notification Center**: Complete in-app notification system with navbar bell (unread badge), popover dropdown, and dedicated /notifications page. Includes Lucide icons for visual distinction, unread/read segmentation, mark-as-read functionality, and navigation to action URLs. Critical backend fix ensures group creators are automatically added as members for proper notification fan-out.
 - **Video Meetings**: Complete video meeting scheduling and management with type-safe date handling, platform-agnostic URLs, status-based grouping, and automatic notifications to group members.
 - **Security Model**: Robust authorization checks ensure users can only access groups they own or are members of, preventing unauthorized data exposure and ensuring data integrity. Creator-only restrictions enforced for announcements and sensitive operations.
 
