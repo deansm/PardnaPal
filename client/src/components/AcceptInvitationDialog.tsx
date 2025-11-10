@@ -11,17 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Check, X } from "lucide-react";
-
-interface Group {
-  id: number;
-  name: string;
-  handAmount: string;
-  paymentFrequency: string;
-  totalMembers: number;
-  payoutMethod: string;
-  rotateBanker: boolean;
-}
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Check, X, Calculator } from "lucide-react";
+import ContributionCalculator from "@/components/ContributionCalculator";
+import type { Group, Invitation } from "@shared/schema";
 
 interface AcceptInvitationDialogProps {
   open: boolean;
@@ -46,10 +39,17 @@ export default function AcceptInvitationDialog({
 }: AcceptInvitationDialogProps) {
   const [agreementAccepted, setAgreementAccepted] = useState(false);
 
-  const { data: group, isLoading } = useQuery<Group>({
+  const { data: group, isLoading: isLoadingGroup } = useQuery<Group>({
     queryKey: [`/api/invitations/${invitationId}/group`],
     enabled: open,
   });
+
+  const { data: invitation, isLoading: isLoadingInvitation } = useQuery<Invitation>({
+    queryKey: [`/api/invitations/${invitationId}`],
+    enabled: open,
+  });
+
+  const isLoading = isLoadingGroup || isLoadingInvitation;
 
   const handleAccept = () => {
     if (!agreementAccepted) return;
@@ -87,7 +87,19 @@ export default function AcceptInvitationDialog({
           </div>
         ) : group ? (
           <div className="space-y-6">
-            <div className="p-6 bg-muted rounded-lg space-y-4 max-h-96 overflow-y-auto">
+            <Tabs defaultValue="agreement" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="agreement" data-testid="tab-agreement">
+                  Agreement
+                </TabsTrigger>
+                <TabsTrigger value="calculator" data-testid="tab-calculator">
+                  <Calculator className="h-4 w-4 mr-2" />
+                  Financial Breakdown
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="agreement" className="space-y-4 mt-4">
+                <div className="p-6 bg-muted rounded-lg space-y-4 max-h-96 overflow-y-auto">
               <h3 className="font-semibold text-lg">Pardner Group Agreement</h3>
 
               <div className="space-y-3 text-sm">
@@ -148,6 +160,15 @@ export default function AcceptInvitationDialog({
                 </div>
               </div>
             </div>
+              </TabsContent>
+
+              <TabsContent value="calculator" className="mt-4">
+                <ContributionCalculator 
+                  group={group} 
+                  position={invitation?.position ?? undefined}
+                />
+              </TabsContent>
+            </Tabs>
 
             <div className="flex items-start space-x-3 p-4 border rounded-lg">
               <Switch

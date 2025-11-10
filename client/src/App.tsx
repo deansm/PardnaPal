@@ -13,6 +13,7 @@ import Profile from "@/pages/Profile";
 import Invitations from "@/pages/Invitations";
 import Settings from "@/pages/Settings";
 import Notifications from "@/pages/Notifications";
+import Calculator from "@/pages/Calculator";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -21,6 +22,7 @@ function Router() {
 
   return (
     <Switch>
+      <Route path="/calculator" component={Calculator} />
       {isLoading || !isAuthenticated ? (
         <Route path="/" component={LandingPage} />
       ) : (

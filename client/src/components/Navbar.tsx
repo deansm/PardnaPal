@@ -27,6 +27,7 @@ export default function Navbar() {
     { label: "Dashboard", path: "/dashboard" },
     { label: "Groups", path: "/groups" },
     { label: "Activity", path: "/activity" },
+    { label: "Calculator", path: "/calculator" },
     { label: "Invitations", path: "/invitations" },
     { label: "Notifications", path: "/notifications" },
   ];
@@ -70,6 +71,15 @@ export default function Navbar() {
           )}
 
           <div className="hidden md:flex items-center gap-2">
+            {!isAuthenticated && (
+              <Button
+                variant="ghost"
+                onClick={() => setLocation("/calculator")}
+                data-testid="button-nav-calculator"
+              >
+                Calculator
+              </Button>
+            )}
             {isAuthenticated ? (
               <>
                 <Button
@@ -161,6 +171,19 @@ export default function Navbar() {
                   </Button>
                 ))}
                 <div className="border-t pt-4 space-y-2">
+                  {!isAuthenticated && (
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        setLocation("/calculator");
+                        setIsOpen(false);
+                      }}
+                      data-testid="button-mobile-calculator"
+                    >
+                      Calculator
+                    </Button>
+                  )}
                   {isAuthenticated ? (
                     <>
                       <Button

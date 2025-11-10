@@ -430,6 +430,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get single invitation by ID
+  app.get('/api/invitations/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const invitationId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      const invitation = await storage.getInvitation(invitationId);
+      if (!invitation) {
+        return res.status(404).json({ message: "Invitation not found" });
+      }
+      
+      // Verify this invitation is for or from the current user
+      const isForUser = invitation.invitedUserId === userId ||
+                        invitation.invitedEmail === user?.email ||
+                        invitation.invitedBy === userId;
+      
+      if (!isForUser) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      res.json(invitation);
+    } catch (error) {
+      console.error("Error fetching invitation:", error);
+      res.status(500).json({ message: "Failed to fetch invitation" });
+    }
+  });
+
   // Get group details for pending invitation (allows invited users to view agreement)
   app.get('/api/invitations/:id/group', isAuthenticated, async (req: any, res) => {
     try {
