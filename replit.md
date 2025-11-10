@@ -8,6 +8,50 @@ Pardner is a mobile-first web application for managing Jamaican-style pardner gr
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (November 10, 2025)
+
+### Mobile Responsiveness Improvements
+Comprehensive mobile optimization across all pages to ensure excellent user experience on mobile devices (tested on iPhone 12 viewport: 390x844):
+
+**Grid Layout Optimizations:**
+- Stats cards: Changed from `md:grid-cols-2 lg:grid-cols-4` to `grid-cols-2 lg:grid-cols-4` for consistent 2-column mobile layout
+- Group/member cards: Standardized to `sm:grid-cols-2 lg:grid-cols-3` for proper single-column mobile, 2-column tablet, 3-column desktop
+- Hero features: Updated to `grid-cols-1 sm:grid-cols-3` to stack features vertically on mobile
+- Reduced gaps: Changed from `gap-4` or `gap-6` to `gap-3 sm:gap-4` for tighter mobile spacing
+
+**Touch Target Improvements:**
+- Icon sizes: Reduced to `h-3 w-3 sm:h-4 sm:w-4` for better mobile proportions
+- Form step indicators: Optimized to `h-8 w-8 sm:h-10 sm:w-10` for mobile-friendly touch targets
+- Buttons: Added `w-full sm:w-auto` for full-width mobile buttons that adapt to desktop
+
+**Typography Adjustments:**
+- Card titles: Reduced to `text-xs sm:text-sm` for mobile readability
+- Stat values: Scaled to `text-xl sm:text-2xl` to prevent overflow on small screens
+- Tab labels: Sized to `text-xs sm:text-sm` for compact mobile tabs
+- Hero headings: Responsive sizing with proper breakpoints
+
+**Layout Refinements:**
+- Tabs: Full-width on mobile with `w-full grid grid-cols-3`
+- Header sections: Flex-column on mobile, flex-row on desktop using `flex-col sm:flex-row`
+- Stat card labels: Shortened text on mobile (e.g., "Contributed" vs "Total Contributed")
+- Icon containers: Added `flex-shrink-0` to prevent icon compression
+- Text truncation: Added `truncate` class where needed to prevent overflow
+
+**Pages Optimized:**
+1. Landing page (Hero.tsx) - Responsive grid and CTAs
+2. Dashboard (Dashboard.tsx, DashboardStats.tsx) - Stats cards and group grid
+3. Create Group (CreateGroup.tsx) - Multi-step form wizard
+4. Group Details (GroupDetails.tsx) - Stats cards, tabs, member cards, payout calendar
+5. Groups (Groups.tsx) - Search, filters, and group cards grid
+6. Activity (Activity.tsx) - Stats cards and payment timeline
+
+**Testing Results:**
+- End-to-end mobile testing passed on iPhone 12 viewport
+- All grids adapt properly to mobile breakpoints
+- Touch targets meet accessibility standards
+- No layout overflow or clipping issues
+- All interactive elements accessible on mobile devices
+
 ## Recent Changes (November 9, 2025)
 
 ### Security Fixes
