@@ -84,7 +84,7 @@ export default function Dashboard() {
                   </CardContent>
                 </Card>
               ) : (
-                <div className="grid md:grid-cols-2 gap-4">
+                <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
                   {groups.map((group) => (
                     <GroupCard
                       key={group.id}

@@ -115,12 +115,12 @@ export default function CreateGroup() {
             </p>
           </div>
 
-          <div className="flex justify-between mb-8">
+          <div className="flex justify-between mb-8 px-2">
             {steps.map((s) => (
               <div key={s.number} className="flex items-center flex-1">
                 <div className="flex flex-col items-center flex-1">
                   <div
-                    className={`flex items-center justify-center h-10 w-10 rounded-full border-2 ${
+                    className={`flex items-center justify-center h-8 w-8 sm:h-10 sm:w-10 rounded-full border-2 text-sm sm:text-base ${
                       step >= s.number
                         ? "bg-primary border-primary text-primary-foreground"
                         : "border-border text-muted-foreground"

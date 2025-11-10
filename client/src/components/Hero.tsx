@@ -44,31 +44,31 @@ export default function Hero() {
               </Button>
             </div>
 
-            <div className="grid grid-cols-3 gap-6 pt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 pt-4">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <Shield className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Secure</h3>
+                  <h3 className="font-semibold text-sm sm:text-base">Secure</h3>
                 </div>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-xs sm:text-sm text-muted-foreground">
                   Bank-level encryption
                 </p>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <Users className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Transparent</h3>
+                  <h3 className="font-semibold text-sm sm:text-base">Transparent</h3>
                 </div>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-xs sm:text-sm text-muted-foreground">
                   Everyone sees everything
                 </p>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold">Reliable</h3>
+                  <h3 className="font-semibold text-sm sm:text-base">Reliable</h3>
                 </div>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-xs sm:text-sm text-muted-foreground">
                   Automated reminders
                 </p>
               </div>

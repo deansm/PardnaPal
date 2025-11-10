@@ -111,16 +111,16 @@ export default function GroupDetails() {
             </Button>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 gap-2">
+                <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
                   Contribution
                 </CardTitle>
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
+                <DollarSign className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground flex-shrink-0" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold" data-testid="text-contribution-amount">
+                <div className="text-xl sm:text-2xl font-bold" data-testid="text-contribution-amount">
                   ${parseFloat(group.handAmount)}
                 </div>
                 <p className="text-xs text-muted-foreground">{group.paymentFrequency}</p>
@@ -128,29 +128,29 @@ export default function GroupDetails() {
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 gap-2">
+                <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
                   Members
                 </CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
+                <Users className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground flex-shrink-0" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold" data-testid="text-member-count">
-                  {members.length} / {group.totalMembers}
+                <div className="text-xl sm:text-2xl font-bold" data-testid="text-member-count">
+                  {members.length}/{group.totalMembers}
                 </div>
-                <p className="text-xs text-muted-foreground">Active participants</p>
+                <p className="text-xs text-muted-foreground">Active</p>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 gap-2">
+                <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
                   Next Payout
                 </CardTitle>
-                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <Calendar className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground flex-shrink-0" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold" data-testid="text-next-payout-amount">
+                <div className="text-xl sm:text-2xl font-bold" data-testid="text-next-payout-amount">
                   ${parseFloat(group.handAmount) * group.totalMembers}
                 </div>
                 <p className="text-xs text-muted-foreground">TBD</p>
@@ -158,13 +158,13 @@ export default function GroupDetails() {
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Payment Progress
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 gap-2">
+                <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground">
+                  Progress
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold mb-2" data-testid="text-payment-progress">
+                <div className="text-xl sm:text-2xl font-bold mb-2" data-testid="text-payment-progress">
                   {members.length > 0 ? Math.round((members.length / group.totalMembers) * 100) : 0}%
                 </div>
                 <Progress value={members.length > 0 ? (members.length / group.totalMembers) * 100 : 0} className="h-2" />
@@ -174,18 +174,19 @@ export default function GroupDetails() {
         </div>
 
         <Tabs defaultValue="members" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="members" data-testid="tab-members">Members</TabsTrigger>
-            <TabsTrigger value="schedule" data-testid="tab-schedule">Schedule</TabsTrigger>
-            <TabsTrigger value="activity" data-testid="tab-activity">Activity</TabsTrigger>
+          <TabsList className="w-full grid grid-cols-3">
+            <TabsTrigger value="members" data-testid="tab-members" className="text-xs sm:text-sm">Members</TabsTrigger>
+            <TabsTrigger value="schedule" data-testid="tab-schedule" className="text-xs sm:text-sm">Schedule</TabsTrigger>
+            <TabsTrigger value="activity" data-testid="tab-activity" className="text-xs sm:text-sm">Activity</TabsTrigger>
           </TabsList>
 
           <TabsContent value="members" className="space-y-4">
-            <div className="flex justify-between items-center">
-              <h2 className="text-xl font-semibold">Group Members</h2>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <h2 className="text-lg sm:text-xl font-semibold">Group Members</h2>
               <Button
                 onClick={() => setInviteDialogOpen(true)}
                 data-testid="button-invite-member"
+                className="w-full sm:w-auto"
               >
                 Invite Member
               </Button>
@@ -199,7 +200,7 @@ export default function GroupDetails() {
                 No members yet. Invite members to get started!
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                 {members.map((member) => (
                   <MemberCard
                     key={member.id}

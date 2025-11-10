@@ -98,7 +98,7 @@ export default function Groups() {
             <div className="text-sm text-muted-foreground" data-testid="text-group-count">
               Showing {filteredGroups.length} of {groups.length} groups
             </div>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               {filteredGroups.map((group) => (
                 <GroupCard
                   key={group.id}
