@@ -509,10 +509,27 @@ export class DatabaseStorage implements IStorage {
     return message;
   }
 
-  async getMessagesByGroupId(groupId: number, limit?: number): Promise<Message[]> {
+  async getMessagesByGroupId(groupId: number, limit?: number): Promise<any[]> {
     const query = db
-      .select()
+      .select({
+        id: messages.id,
+        groupId: messages.groupId,
+        userId: messages.userId,
+        content: messages.content,
+        messageType: messages.messageType,
+        isEdited: messages.isEdited,
+        createdAt: messages.createdAt,
+        updatedAt: messages.updatedAt,
+        user: {
+          id: users.id,
+          email: users.email,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl,
+        }
+      })
       .from(messages)
+      .leftJoin(users, eq(messages.userId, users.id))
       .where(eq(messages.groupId, groupId))
       .orderBy(desc(messages.createdAt));
     

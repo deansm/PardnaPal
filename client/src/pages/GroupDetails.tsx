@@ -7,17 +7,20 @@ import MemberCard from "@/components/MemberCard";
 import PayoutCalendar from "@/components/PayoutCalendar";
 import PaymentTimeline from "@/components/PaymentTimeline";
 import InviteMemberDialog from "@/components/InviteMemberDialog";
+import GroupChat from "@/components/GroupChat";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { DollarSign, Users, Calendar, Settings } from "lucide-react";
 import { generatePayoutSchedule } from "@/lib/payoutSchedule";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function GroupDetails() {
   const [, params] = useRoute("/group/:id");
   const groupId = params?.id || "1";
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const { user } = useAuth();
 
   const { data: group, isLoading: groupLoading } = useQuery<Group>({
     queryKey: ["/api/groups", groupId],
@@ -59,31 +62,6 @@ export default function GroupDetails() {
       </div>
     );
   }
-
-  const mockPayments = [
-    {
-      id: "1",
-      memberName: "Sarah Johnson",
-      amount: 500,
-      date: new Date("2025-11-08T10:30:00"),
-      status: "paid" as const,
-    },
-    {
-      id: "2",
-      memberName: "Marcus Williams",
-      amount: 500,
-      date: new Date("2025-11-07T14:15:00"),
-      status: "paid" as const,
-    },
-    {
-      id: "3",
-      memberName: "Devon Brown",
-      amount: 500,
-      date: new Date("2025-11-06T16:45:00"),
-      status: "paid" as const,
-    },
-  ];
-
 
   return (
     <div className="min-h-screen bg-background">
@@ -174,10 +152,11 @@ export default function GroupDetails() {
         </div>
 
         <Tabs defaultValue="members" className="space-y-6">
-          <TabsList className="w-full grid grid-cols-3">
+          <TabsList className="w-full grid grid-cols-4">
             <TabsTrigger value="members" data-testid="tab-members" className="text-xs sm:text-sm">Members</TabsTrigger>
             <TabsTrigger value="schedule" data-testid="tab-schedule" className="text-xs sm:text-sm">Schedule</TabsTrigger>
             <TabsTrigger value="activity" data-testid="tab-activity" className="text-xs sm:text-sm">Activity</TabsTrigger>
+            <TabsTrigger value="chat" data-testid="tab-chat" className="text-xs sm:text-sm">Chat</TabsTrigger>
           </TabsList>
 
           <TabsContent value="members" className="space-y-4">
@@ -262,7 +241,11 @@ export default function GroupDetails() {
           </TabsContent>
 
           <TabsContent value="activity">
-            <PaymentTimeline payments={mockPayments} />
+            <PaymentTimeline payments={[]} />
+          </TabsContent>
+
+          <TabsContent value="chat">
+            <GroupChat groupId={parseInt(groupId)} isCreator={group.createdById === user?.id} />
           </TabsContent>
         </Tabs>
       </div>
