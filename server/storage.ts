@@ -4,6 +4,10 @@ import {
   groupMembers,
   payments,
   payouts,
+  userProfiles,
+  invitations,
+  memberMetrics,
+  paymentEvents,
   type User,
   type UpsertUser,
   type Group,
@@ -14,9 +18,18 @@ import {
   type InsertPayment,
   type Payout,
   type InsertPayout,
+  type UserProfile,
+  type InsertUserProfile,
+  type Invitation,
+  type InsertInvitation,
+  type UpdateInvitation,
+  type MemberMetric,
+  type InsertMemberMetric,
+  type PaymentEvent,
+  type InsertPaymentEvent,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, or, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -48,6 +61,36 @@ export interface IStorage {
   getPayoutsByGroupId(groupId: number): Promise<Payout[]>;
   createPayout(payout: InsertPayout): Promise<Payout>;
   updatePayout(id: number, payout: Partial<InsertPayout>): Promise<Payout | undefined>;
+  
+  // User profile operations
+  getUserProfile(userId: string): Promise<UserProfile | undefined>;
+  upsertUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
+  updateUserProfile(userId: string, profile: Partial<InsertUserProfile>): Promise<UserProfile | undefined>;
+  
+  // Invitation operations
+  getInvitation(id: number): Promise<Invitation | undefined>;
+  getInvitationsByUserId(userId: string): Promise<Invitation[]>; // For invited user
+  getInvitationsByGroupId(groupId: number): Promise<Invitation[]>;
+  getPendingInvitationsForUser(emailOrPhone: string): Promise<Invitation[]>;
+  createInvitation(invitation: InsertInvitation): Promise<Invitation>;
+  updateInvitation(id: number, invitation: UpdateInvitation): Promise<Invitation | undefined>;
+  deleteInvitation(id: number): Promise<void>;
+  
+  // Member metrics operations
+  getMemberMetric(userId: string, groupId: number): Promise<MemberMetric | undefined>;
+  getMemberMetricsByUserId(userId: string): Promise<MemberMetric[]>;
+  getMemberMetricsByGroupId(groupId: number): Promise<MemberMetric[]>;
+  upsertMemberMetric(metric: InsertMemberMetric): Promise<MemberMetric>;
+  
+  // Payment event operations
+  getPaymentEventsByPaymentId(paymentId: number): Promise<PaymentEvent[]>;
+  getPaymentEventsByGroupId(groupId: number): Promise<PaymentEvent[]>;
+  getPaymentEventsByUserId(userId: string): Promise<PaymentEvent[]>;
+  createPaymentEvent(event: InsertPaymentEvent): Promise<PaymentEvent>;
+  
+  // Helper methods for multi-group membership
+  getGroupsByMemberUserId(userId: string): Promise<Group[]>; // Groups user is a member of (not created)
+  getAllUserGroups(userId: string): Promise<Group[]>; // Both created and member of
 }
 
 export class DatabaseStorage implements IStorage {
@@ -173,6 +216,211 @@ export class DatabaseStorage implements IStorage {
       .where(eq(payouts.id, id))
       .returning();
     return payout;
+  }
+
+  // User profile operations
+  async getUserProfile(userId: string): Promise<UserProfile | undefined> {
+    const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId));
+    return profile;
+  }
+
+  async upsertUserProfile(profileData: InsertUserProfile): Promise<UserProfile> {
+    const [profile] = await db
+      .insert(userProfiles)
+      .values(profileData)
+      .onConflictDoUpdate({
+        target: userProfiles.userId,
+        set: {
+          ...profileData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return profile;
+  }
+
+  async updateUserProfile(userId: string, profileData: Partial<InsertUserProfile>): Promise<UserProfile | undefined> {
+    const [profile] = await db
+      .update(userProfiles)
+      .set({ ...profileData, updatedAt: new Date() })
+      .where(eq(userProfiles.userId, userId))
+      .returning();
+    return profile;
+  }
+
+  // Invitation operations
+  async getInvitation(id: number): Promise<Invitation | undefined> {
+    const [invitation] = await db.select().from(invitations).where(eq(invitations.id, id));
+    return invitation;
+  }
+
+  async getInvitationsByUserId(userId: string): Promise<Invitation[]> {
+    return await db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.invitedUserId, userId))
+      .orderBy(desc(invitations.createdAt));
+  }
+
+  async getInvitationsByGroupId(groupId: number): Promise<Invitation[]> {
+    return await db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.groupId, groupId))
+      .orderBy(desc(invitations.createdAt));
+  }
+
+  async getPendingInvitationsForUser(emailOrPhone: string): Promise<Invitation[]> {
+    return await db
+      .select()
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.status, 'pending'),
+          or(
+            eq(invitations.invitedEmail, emailOrPhone),
+            eq(invitations.invitedPhone, emailOrPhone)
+          )
+        )
+      )
+      .orderBy(desc(invitations.createdAt));
+  }
+
+  async createInvitation(invitationData: InsertInvitation): Promise<Invitation> {
+    const [invitation] = await db.insert(invitations).values(invitationData).returning();
+    return invitation;
+  }
+
+  async updateInvitation(id: number, invitationData: UpdateInvitation): Promise<Invitation | undefined> {
+    const [invitation] = await db
+      .update(invitations)
+      .set(invitationData as any)
+      .where(eq(invitations.id, id))
+      .returning();
+    return invitation;
+  }
+
+  async deleteInvitation(id: number): Promise<void> {
+    await db.delete(invitations).where(eq(invitations.id, id));
+  }
+
+  // Member metrics operations
+  async getMemberMetric(userId: string, groupId: number): Promise<MemberMetric | undefined> {
+    const [metric] = await db
+      .select()
+      .from(memberMetrics)
+      .where(and(eq(memberMetrics.userId, userId), eq(memberMetrics.groupId, groupId)));
+    return metric;
+  }
+
+  async getMemberMetricsByUserId(userId: string): Promise<MemberMetric[]> {
+    return await db.select().from(memberMetrics).where(eq(memberMetrics.userId, userId));
+  }
+
+  async getMemberMetricsByGroupId(groupId: number): Promise<MemberMetric[]> {
+    return await db.select().from(memberMetrics).where(eq(memberMetrics.groupId, groupId));
+  }
+
+  async upsertMemberMetric(metricData: InsertMemberMetric): Promise<MemberMetric> {
+    const [metric] = await db
+      .insert(memberMetrics)
+      .values(metricData)
+      .onConflictDoUpdate({
+        target: [memberMetrics.userId, memberMetrics.groupId],
+        set: {
+          ...metricData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return metric;
+  }
+
+  // Payment event operations
+  async getPaymentEventsByPaymentId(paymentId: number): Promise<PaymentEvent[]> {
+    return await db
+      .select()
+      .from(paymentEvents)
+      .where(eq(paymentEvents.paymentId, paymentId))
+      .orderBy(desc(paymentEvents.createdAt));
+  }
+
+  async getPaymentEventsByGroupId(groupId: number): Promise<PaymentEvent[]> {
+    return await db
+      .select()
+      .from(paymentEvents)
+      .where(eq(paymentEvents.groupId, groupId))
+      .orderBy(desc(paymentEvents.createdAt));
+  }
+
+  async getPaymentEventsByUserId(userId: string): Promise<PaymentEvent[]> {
+    return await db
+      .select()
+      .from(paymentEvents)
+      .where(eq(paymentEvents.userId, userId))
+      .orderBy(desc(paymentEvents.createdAt));
+  }
+
+  async createPaymentEvent(eventData: InsertPaymentEvent): Promise<PaymentEvent> {
+    const [event] = await db.insert(paymentEvents).values(eventData).returning();
+    return event;
+  }
+
+  // Helper methods for multi-group membership
+  async getGroupsByMemberUserId(userId: string): Promise<Group[]> {
+    // Get groups where user is a member (excluding groups they created to avoid duplicates)
+    const result = await db
+      .select({
+        id: groups.id,
+        name: groups.name,
+        description: groups.description,
+        handAmount: groups.handAmount,
+        paymentFrequency: groups.paymentFrequency,
+        totalMembers: groups.totalMembers,
+        startDate: groups.startDate,
+        endDate: groups.endDate,
+        status: groups.status,
+        createdById: groups.createdById,
+        createdAt: groups.createdAt,
+        updatedAt: groups.updatedAt,
+      })
+      .from(groupMembers)
+      .innerJoin(groups, eq(groupMembers.groupId, groups.id))
+      .where(
+        and(
+          eq(groupMembers.userId, userId),
+          eq(groupMembers.status, 'active')
+        )
+      )
+      .orderBy(desc(groups.createdAt));
+    
+    return result;
+  }
+
+  async getAllUserGroups(userId: string): Promise<Group[]> {
+    // Get groups created by user
+    const createdGroups = await this.getGroupsByUserId(userId);
+    
+    // Get groups where user is a member
+    const memberGroups = await this.getGroupsByMemberUserId(userId);
+    
+    // Combine and deduplicate by group ID
+    const groupMap = new Map<number, Group>();
+    
+    for (const group of createdGroups) {
+      groupMap.set(group.id, group);
+    }
+    
+    for (const group of memberGroups) {
+      if (!groupMap.has(group.id)) {
+        groupMap.set(group.id, group);
+      }
+    }
+    
+    // Return sorted by creation date (most recent first)
+    return Array.from(groupMap.values()).sort((a, b) => {
+      return new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime();
+    });
   }
 }
 

@@ -192,7 +192,15 @@ export const insertInvitationSchema = createInsertSchema(invitations, {
   { message: "Either email or phone must be provided" }
 );
 
+export const updateInvitationSchema = createInsertSchema(invitations).partial().omit({
+  id: true,
+  createdAt: true,
+  groupId: true,
+  invitedBy: true,
+});
+
 export type InsertInvitation = z.infer<typeof insertInvitationSchema>;
+export type UpdateInvitation = z.infer<typeof updateInvitationSchema>;
 export type Invitation = typeof invitations.$inferSelect;
 
 // Member metrics table - Track participation stats
