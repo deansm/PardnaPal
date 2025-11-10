@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,10 +10,12 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import Navbar from "@/components/Navbar";
 import { useLocation } from "wouter";
+import AcceptInvitationDialog from "@/components/AcceptInvitationDialog";
 
 export default function Invitations() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [selectedInvitation, setSelectedInvitation] = useState<Invitation | null>(null);
 
   const { data: invitations = [], isLoading } = useQuery<Invitation[]>({
     queryKey: ["/api/invitations"],
@@ -27,6 +30,7 @@ export default function Invitations() {
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/groups", String(variables.groupId)] });
       queryClient.invalidateQueries({ queryKey: ["/api/groups", String(variables.groupId), "members"] });
+      setSelectedInvitation(null);
       toast({
         title: "Invitation accepted",
         description: "You've joined the pardner group!",
@@ -46,6 +50,7 @@ export default function Invitations() {
       apiRequest("POST", `/api/invitations/${invitationId}/decline`, {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/invitations"] });
+      setSelectedInvitation(null);
       toast({
         title: "Invitation declined",
         description: "The invitation has been declined",
@@ -149,12 +154,12 @@ export default function Invitations() {
                   <div className="flex flex-col sm:flex-row gap-2 pt-2">
                     <Button
                       className="w-full sm:w-auto gap-2"
-                      onClick={() => acceptMutation.mutate({ invitationId: invitation.id, groupId: invitation.groupId })}
+                      onClick={() => setSelectedInvitation(invitation)}
                       disabled={acceptMutation.isPending || declineMutation.isPending}
                       data-testid={`button-accept-${invitation.id}`}
                     >
                       <Check className="h-4 w-4" />
-                      {acceptMutation.isPending ? "Accepting..." : "Accept"}
+                      Accept
                     </Button>
                     <Button
                       variant="outline"
@@ -179,6 +184,21 @@ export default function Invitations() {
               </Card>
             ))}
           </div>
+        )}
+
+        {selectedInvitation && (
+          <AcceptInvitationDialog
+            open={!!selectedInvitation}
+            onOpenChange={(open) => !open && setSelectedInvitation(null)}
+            groupId={selectedInvitation.groupId}
+            invitationId={selectedInvitation.id}
+            onAccept={() =>
+              acceptMutation.mutate({ invitationId: selectedInvitation.id, groupId: selectedInvitation.groupId })
+            }
+            onDecline={() => declineMutation.mutate(selectedInvitation.id)}
+            isAccepting={acceptMutation.isPending}
+            isDeclining={declineMutation.isPending}
+          />
         )}
       </div>
     </div>
