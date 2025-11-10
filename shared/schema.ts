@@ -50,6 +50,8 @@ export const groups = pgTable("groups", {
   totalMembers: integer("total_members").notNull(),
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date"),
+  payoutMethod: varchar("payout_method", { length: 50 }).notNull().default('fixed'), // 'fixed', 'random', 'bidding'
+  rotateBanker: boolean("rotate_banker").notNull().default(false), // Whether to rotate banker role each cycle
   status: varchar("status", { length: 50 }).notNull().default('active'), // 'active', 'completed', 'cancelled'
   createdById: varchar("created_by_id").notNull().references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
@@ -77,6 +79,7 @@ export const groupMembers = pgTable("group_members", {
   email: varchar("email", { length: 255 }),
   phone: varchar("phone", { length: 50 }),
   position: integer("position").notNull(), // Position in rotation (1-based)
+  role: varchar("role", { length: 50 }).notNull().default('member'), // 'banker', 'member'
   status: varchar("status", { length: 50 }).notNull().default('active'), // 'active', 'inactive'
   joinedAt: timestamp("joined_at").defaultNow(),
 });
@@ -248,3 +251,24 @@ export const insertPaymentEventSchema = createInsertSchema(paymentEvents).omit({
 
 export type InsertPaymentEvent = z.infer<typeof insertPaymentEventSchema>;
 export type PaymentEvent = typeof paymentEvents.$inferSelect;
+
+// Group agreements table - Track agreement acceptance
+export const groupAgreements = pgTable("group_agreements", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  agreedToTerms: boolean("agreed_to_terms").notNull().default(false),
+  ipAddress: varchar("ip_address", { length: 100 }),
+  userAgent: text("user_agent"),
+  agreedAt: timestamp("agreed_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("group_agreements_user_group_idx").on(table.userId, table.groupId),
+]);
+
+export const insertGroupAgreementSchema = createInsertSchema(groupAgreements).omit({
+  id: true,
+  agreedAt: true,
+});
+
+export type InsertGroupAgreement = z.infer<typeof insertGroupAgreementSchema>;
+export type GroupAgreement = typeof groupAgreements.$inferSelect;
