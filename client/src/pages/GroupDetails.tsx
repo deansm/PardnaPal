@@ -8,6 +8,7 @@ import PayoutCalendar from "@/components/PayoutCalendar";
 import PaymentTimeline from "@/components/PaymentTimeline";
 import InviteMemberDialog from "@/components/InviteMemberDialog";
 import GroupChat from "@/components/GroupChat";
+import VideoMeetings from "@/components/VideoMeetings";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -152,10 +153,11 @@ export default function GroupDetails() {
         </div>
 
         <Tabs defaultValue="members" className="space-y-6">
-          <TabsList className="w-full grid grid-cols-4">
+          <TabsList className="w-full grid grid-cols-5">
             <TabsTrigger value="members" data-testid="tab-members" className="text-xs sm:text-sm">Members</TabsTrigger>
             <TabsTrigger value="schedule" data-testid="tab-schedule" className="text-xs sm:text-sm">Schedule</TabsTrigger>
             <TabsTrigger value="activity" data-testid="tab-activity" className="text-xs sm:text-sm">Activity</TabsTrigger>
+            <TabsTrigger value="meetings" data-testid="tab-meetings" className="text-xs sm:text-sm">Meetings</TabsTrigger>
             <TabsTrigger value="chat" data-testid="tab-chat" className="text-xs sm:text-sm">Chat</TabsTrigger>
           </TabsList>
 
@@ -242,6 +244,10 @@ export default function GroupDetails() {
 
           <TabsContent value="activity">
             <PaymentTimeline payments={[]} />
+          </TabsContent>
+
+          <TabsContent value="meetings">
+            <VideoMeetings groupId={parseInt(groupId)} />
           </TabsContent>
 
           <TabsContent value="chat">

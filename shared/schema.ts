@@ -349,10 +349,17 @@ export const videoMeetings = pgTable("video_meetings", {
   index("video_meetings_scheduled_at_idx").on(table.scheduledAt),
 ]);
 
-export const insertVideoMeetingSchema = createInsertSchema(videoMeetings).omit({
-  id: true,
-  createdAt: true,
-});
+export const insertVideoMeetingSchema = createInsertSchema(videoMeetings)
+  .omit({
+    id: true,
+    createdAt: true,
+  })
+  .extend({
+    scheduledAt: z.coerce.date().optional().nullable().refine(
+      (date) => !date || !isNaN(date.getTime()),
+      { message: "Invalid date" }
+    ),
+  });
 
 export type InsertVideoMeeting = z.infer<typeof insertVideoMeetingSchema>;
 export type VideoMeeting = typeof videoMeetings.$inferSelect;

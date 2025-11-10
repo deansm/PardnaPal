@@ -1011,12 +1011,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Forbidden" });
       }
       
-      const meetingData = insertVideoMeetingSchema.parse({
+      const meetingDataInput = {
         ...req.body,
         groupId,
         createdBy: userId,
-      });
+      };
       
+      const meetingData = insertVideoMeetingSchema.parse(meetingDataInput);
       const meeting = await storage.createVideoMeeting(meetingData);
       
       // Create notifications for all group members
