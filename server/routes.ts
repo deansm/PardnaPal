@@ -619,6 +619,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Group agreement routes
+  app.post('/api/groups/:groupId/agree', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      
+      const group = await storage.getGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      // Check if user has already agreed
+      const existingAgreement = await storage.getGroupAgreement(userId, groupId);
+      if (existingAgreement) {
+        return res.status(400).json({ message: "Already agreed to this group" });
+      }
+      
+      const agreement = await storage.createGroupAgreement({
+        userId,
+        groupId,
+        agreedToTerms: true,
+        ipAddress: req.ip || null,
+        userAgent: req.get('user-agent') || null,
+      });
+      
+      res.status(201).json(agreement);
+    } catch (error) {
+      console.error("Error creating agreement:", error);
+      res.status(500).json({ message: "Failed to create agreement" });
+    }
+  });
+
+  app.get('/api/groups/:groupId/has-agreed', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      
+      const hasAgreed = await storage.hasUserAgreedToGroup(userId, groupId);
+      res.json({ hasAgreed });
+    } catch (error) {
+      console.error("Error checking agreement:", error);
+      res.status(500).json({ message: "Failed to check agreement" });
+    }
+  });
+
+  app.get('/api/groups/:groupId/agreements', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      
+      // Verify user owns the group
+      const group = await storage.getGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      if (group.createdById !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const agreements = await storage.getGroupAgreementsByGroupId(groupId);
+      res.json(agreements);
+    } catch (error) {
+      console.error("Error fetching agreements:", error);
+      res.status(500).json({ message: "Failed to fetch agreements" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
