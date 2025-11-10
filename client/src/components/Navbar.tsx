@@ -19,6 +19,7 @@ export default function Navbar() {
     { label: "Dashboard", path: "/dashboard" },
     { label: "Groups", path: "/groups" },
     { label: "Activity", path: "/activity" },
+    { label: "Invitations", path: "/invitations" },
   ];
 
   const isActive = (path: string) => location === path;
@@ -72,7 +73,11 @@ export default function Navbar() {
                   Create Group
                 </Button>
                 <div className="flex items-center gap-2 pl-2 border-l">
-                  <Avatar className="h-8 w-8">
+                  <Avatar 
+                    className="h-8 w-8 cursor-pointer hover-elevate" 
+                    onClick={() => setLocation("/profile")}
+                    data-testid="button-profile-avatar"
+                  >
                     <AvatarImage src={user?.profileImageUrl || undefined} />
                     <AvatarFallback>{getUserInitials()}</AvatarFallback>
                   </Avatar>

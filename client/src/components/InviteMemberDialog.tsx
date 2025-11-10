@@ -28,27 +28,28 @@ export default function InviteMemberDialog({
     name: "",
     email: "",
     phone: "",
+    message: "",
   });
 
   const inviteMemberMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
-      const memberData = {
-        groupId: parseInt(groupId),
-        name: data.name,
-        email: data.email || null,
-        phone: data.phone || null,
+      const invitationData = {
+        invitedName: data.name,
+        invitedEmail: data.email || undefined,
+        invitedPhone: data.phone || undefined,
+        message: data.message || undefined,
         position: currentMemberCount + 1,
-        status: "active",
       };
-      return await apiRequest("POST", `/api/groups/${groupId}/members`, memberData);
+      return await apiRequest("POST", `/api/groups/${groupId}/invitations`, invitationData);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invitations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "invitations"] });
       toast({
-        title: "Member invited!",
-        description: `${formData.name} has been added to the group.`,
+        title: "Invitation sent!",
+        description: `${formData.name} will receive an invitation to join the group.`,
       });
-      setFormData({ name: "", email: "", phone: "" });
+      setFormData({ name: "", email: "", phone: "", message: "" });
       onOpenChange(false);
     },
     onError: (error: any) => {
@@ -66,6 +67,14 @@ export default function InviteMemberDialog({
       toast({
         title: "Name required",
         description: "Please enter the member's name.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!formData.email.trim() && !formData.phone.trim()) {
+      toast({
+        title: "Contact info required",
+        description: "Please provide either an email or phone number.",
         variant: "destructive",
       });
       return;
@@ -128,6 +137,17 @@ export default function InviteMemberDialog({
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   data-testid="input-member-phone"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="message">Personal Message (optional)</Label>
+                <Input
+                  id="message"
+                  placeholder="Join our pardner group!"
+                  value={formData.message}
+                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                  data-testid="input-invitation-message"
                 />
               </div>
             </div>

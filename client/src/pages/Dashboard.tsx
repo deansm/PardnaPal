@@ -13,7 +13,7 @@ export default function Dashboard() {
   const [, setLocation] = useLocation();
 
   const { data: groups = [], isLoading: groupsLoading } = useQuery<Group[]>({
-    queryKey: ["/api/groups"],
+    queryKey: ["/api/my-groups"],
   });
 
   const { data: stats } = useQuery<{
@@ -76,7 +76,7 @@ export default function Dashboard() {
                 <Card>
                   <CardContent className="py-12 text-center">
                     <p className="text-muted-foreground mb-4">
-                      You haven't created any pardner groups yet
+                      You haven't joined any pardner groups yet
                     </p>
                     <Button onClick={() => setLocation("/create-group")}>
                       Create Your First Group
