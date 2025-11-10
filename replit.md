@@ -10,6 +10,50 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (November 10, 2025)
 
+### Complete Invitation Workflow Implementation
+Successfully implemented and tested the complete user invitation and multi-group membership system:
+
+**Backend Implementation (Phase 1):**
+1. **Extended Database Schema**: Added user_profiles, invitations, member_metrics, and payment_events tables with proper constraints and indexes
+2. **Storage Interface**: Implemented 30+ new methods for profiles, invitations, metrics, and payment events
+3. **API Routes**: Created comprehensive REST endpoints for:
+   - User profiles (GET/PATCH /api/profile/me)
+   - Invitations (GET /api/invitations, POST /api/groups/:id/invitations, POST /api/invitations/:id/accept, POST /api/invitations/:id/decline)
+   - Metrics (GET /api/users/me/metrics with "me" alias support)
+   - Multi-group access (GET /api/my-groups returns all groups user created OR is member of)
+
+**Frontend Implementation:**
+1. **User Profile Page**: Displays trust scores, participation metrics (groups joined/created, on-time payment rate, total contributions), and group history
+2. **Invitations Page**: Lists pending invitations with accept/decline actions, proper cache invalidation
+3. **Enhanced Dashboard**: Shows ALL user groups (created + member of) instead of just owned groups
+4. **Updated InviteMemberDialog**: Creates real invitation records instead of direct member additions
+5. **Navigation Integration**: Added invitations link in Navbar with clickable avatar access
+
+**Security Fixes:**
+- Profile PATCH endpoint explicitly omits userId from updates to prevent user ID hijacking
+- Metrics endpoint handles "me" as alias for current user's ID to prevent 403 errors
+
+**Cache Invalidation Strategy:**
+- Sending invitations: invalidates ["/api/invitations"], ["/api/groups", groupId, "invitations"]
+- Accepting invitations: invalidates ["/api/invitations"], ["/api/my-groups"], ["/api/dashboard/stats"], ["/api/groups", groupId], ["/api/groups", groupId, "members"]
+- Declining invitations: invalidates ["/api/invitations"]
+
+**End-to-End Testing Results:**
+- ✅ Group creation flow verified
+- ✅ Invitation sending flow verified
+- ✅ Invitation acceptance flow verified
+- ✅ Dashboard updates immediately after invitation acceptance
+- ✅ Group details page shows new members without manual refresh
+- ✅ Profile page displays correct metrics
+- ✅ All cache invalidations work correctly
+- ✅ Multi-user flows tested with OIDC auth switching
+
+**Database Design:**
+- invitations table enforces at least one contact method (email OR phone)
+- member_metrics has unique index on (userId, groupId) to prevent duplicates
+- All tables properly reference users and groups with foreign keys
+- Invitation status tracked: pending → accepted/declined/expired
+
 ### Mobile Responsiveness Improvements
 Comprehensive mobile optimization across all pages to ensure excellent user experience on mobile devices (tested on iPhone 12 viewport: 390x844):
 
