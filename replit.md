@@ -8,6 +8,49 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (November 10, 2025)
 
+### Automated Reminder System Implementation
+Implemented a complete automated reminder system for in-app notifications:
+
+**Features:**
+1. **Payment Reminders**: Automated notifications for overdue and upcoming payments
+   - Overdue payments: 7-day lookback, sends 'payment_late' notifications
+   - Upcoming payments: 2-day lookahead, sends 'payment_reminder' notifications
+   - Deduplication: Checks last 50 notifications to prevent spam (24-48h window)
+2. **Payout Reminders**: Automated notifications for upcoming payouts
+   - 3-day lookahead for scheduled payouts
+   - Sends 'payout_upcoming' notifications
+   - Only triggers for 'scheduled' status payouts
+3. **Trigger Endpoint**: POST `/api/reminders/check`
+   - Authenticated endpoint for manual or scheduled triggering
+   - Returns count of reminders sent
+   - Can be integrated with external schedulers/cron jobs
+
+**Technical Details:**
+- Storage Layer: Added `getPaymentsDueBetween` and `getPayoutsScheduledBetween` methods
+  - Payment method: Date range query from (now-7 days) to (now+2 days)
+  - Payout method: Date range query with 'scheduled' status filter
+- ReminderService (server/reminders.ts):
+  - Typed metadata: PaymentReminderMetadata, PayoutReminderMetadata
+  - Safe date handling with null checks on createdAt
+  - Accurate reminder counting (returns actual numbers sent)
+- Notification Types:
+  - payment_late: "Payment Overdue" with DollarSign icon
+  - payment_reminder: "Payment Due Soon" with DollarSign icon
+  - payout_upcoming: "Payout Coming Soon" with Target icon
+
+**Testing:**
+- Code reviewed and approved by architect
+- Manual verification with SQL-seeded test fixtures
+- Test data created: overdue payment (-5 days), upcoming payment (+1 day), upcoming payout (+2 days)
+
+**Future Enhancements:**
+- Add role-based authorization (banker-only or scheduler token)
+- Implement rate limiting to prevent abuse
+- Consider adjusting 7-day lookback based on production usage patterns
+- Integration with external schedulers (e.g., cron jobs, Replit Deployments scheduled tasks)
+
+## Recent Changes (November 10, 2025)
+
 ### In-App Messaging System Implementation
 Implemented a complete real-time messaging system for group communication:
 
