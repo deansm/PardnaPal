@@ -12,6 +12,7 @@ import CreateGroup from "@/pages/CreateGroup";
 import Profile from "@/pages/Profile";
 import Invitations from "@/pages/Invitations";
 import Settings from "@/pages/Settings";
+import Notifications from "@/pages/Notifications";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -33,6 +34,7 @@ function Router() {
           <Route path="/profile" component={Profile} />
           <Route path="/invitations" component={Invitations} />
           <Route path="/settings" component={Settings} />
+          <Route path="/notifications" component={Notifications} />
         </>
       )}
       <Route component={NotFound} />

@@ -169,8 +169,28 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createGroup(groupData: InsertGroup): Promise<Group> {
-    const [group] = await db.insert(groups).values(groupData).returning();
-    return group;
+    // Use transaction to ensure both group and member are created together
+    return await db.transaction(async (tx) => {
+      // Create the group
+      const [group] = await tx.insert(groups).values(groupData).returning();
+      
+      // Get user details for the member record
+      const [user] = await tx.select().from(users).where(eq(users.id, groupData.createdById));
+      
+      // Add creator as first group member (banker, position 1)
+      await tx.insert(groupMembers).values({
+        groupId: group.id,
+        userId: groupData.createdById,
+        name: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : 'Group Creator',
+        email: user?.email,
+        phone: null,
+        position: 1,
+        role: 'banker',
+        status: 'active',
+      });
+      
+      return group;
+    });
   }
 
   async updateGroup(id: number, groupData: Partial<InsertGroup>): Promise<Group | undefined> {

@@ -7,12 +7,20 @@ import {
   SheetContent,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { NotificationBell } from "@/components/NotificationCenter";
+import NotificationCenter from "@/components/NotificationCenter";
 
 export default function Navbar() {
   const [location, setLocation] = useLocation();
   const [isOpen, setIsOpen] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
   const { user, isAuthenticated } = useAuth();
 
   const navItems = [
@@ -20,6 +28,7 @@ export default function Navbar() {
     { label: "Groups", path: "/groups" },
     { label: "Activity", path: "/activity" },
     { label: "Invitations", path: "/invitations" },
+    { label: "Notifications", path: "/notifications" },
   ];
 
   const isActive = (path: string) => location === path;
@@ -81,6 +90,20 @@ export default function Navbar() {
                     <AvatarImage src={user?.profileImageUrl || undefined} />
                     <AvatarFallback>{getUserInitials()}</AvatarFallback>
                   </Avatar>
+                  <Popover open={notificationOpen} onOpenChange={setNotificationOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        data-testid="button-notifications"
+                      >
+                        <NotificationBell />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-96 p-0" align="end">
+                      <NotificationCenter compact onClose={() => setNotificationOpen(false)} />
+                    </PopoverContent>
+                  </Popover>
                   <Button
                     variant="ghost"
                     size="icon"
