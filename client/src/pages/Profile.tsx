@@ -5,13 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserProfile, MemberMetric } from "@shared/schema";
-import { Edit, Star, TrendingUp, Calendar, DollarSign } from "lucide-react";
+import { Edit, Star, TrendingUp, Calendar, DollarSign, ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useLocation } from "wouter";
 
 export default function Profile() {
   const [isEditing, setIsEditing] = useState(false);
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
 
   const { data: profile, isLoading: profileLoading } = useQuery<UserProfile>({
     queryKey: ["/api/profile/me"],
@@ -25,6 +27,16 @@ export default function Profile() {
   if (profileLoading) {
     return (
       <div className="container mx-auto p-3 sm:p-6 max-w-4xl">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setLocation("/dashboard")}
+          className="mb-4"
+          data-testid="button-back-to-dashboard"
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Dashboard
+        </Button>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 mb-6">
           <Skeleton className="h-16 w-16 sm:h-20 sm:w-20 rounded-full" />
           <div className="flex-1 space-y-2 w-full">
@@ -60,6 +72,16 @@ export default function Profile() {
 
   return (
     <div className="container mx-auto p-3 sm:p-6 max-w-4xl">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => setLocation("/dashboard")}
+        className="mb-4"
+        data-testid="button-back-to-dashboard"
+      >
+        <ArrowLeft className="h-4 w-4 mr-2" />
+        Back to Dashboard
+      </Button>
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 mb-6">
         <Avatar className="h-16 w-16 sm:h-20 sm:w-20">
           <AvatarImage src={user?.profileImageUrl || undefined} alt={displayName} />
