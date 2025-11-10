@@ -8,6 +8,7 @@ import {
   invitations,
   memberMetrics,
   paymentEvents,
+  groupAgreements,
   type User,
   type UpsertUser,
   type Group,
@@ -27,6 +28,8 @@ import {
   type InsertMemberMetric,
   type PaymentEvent,
   type InsertPaymentEvent,
+  type GroupAgreement,
+  type InsertGroupAgreement,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, or, inArray } from "drizzle-orm";
@@ -87,6 +90,12 @@ export interface IStorage {
   getPaymentEventsByGroupId(groupId: number): Promise<PaymentEvent[]>;
   getPaymentEventsByUserId(userId: string): Promise<PaymentEvent[]>;
   createPaymentEvent(event: InsertPaymentEvent): Promise<PaymentEvent>;
+  
+  // Group agreement operations
+  getGroupAgreement(userId: string, groupId: number): Promise<GroupAgreement | undefined>;
+  getGroupAgreementsByGroupId(groupId: number): Promise<GroupAgreement[]>;
+  createGroupAgreement(agreement: InsertGroupAgreement): Promise<GroupAgreement>;
+  hasUserAgreedToGroup(userId: string, groupId: number): Promise<boolean>;
   
   // Helper methods for multi-group membership
   getGroupsByMemberUserId(userId: string): Promise<Group[]>; // Groups user is a member of (not created)
@@ -364,6 +373,32 @@ export class DatabaseStorage implements IStorage {
   async createPaymentEvent(eventData: InsertPaymentEvent): Promise<PaymentEvent> {
     const [event] = await db.insert(paymentEvents).values(eventData).returning();
     return event;
+  }
+
+  // Group agreement operations
+  async getGroupAgreement(userId: string, groupId: number): Promise<GroupAgreement | undefined> {
+    const [agreement] = await db
+      .select()
+      .from(groupAgreements)
+      .where(and(eq(groupAgreements.userId, userId), eq(groupAgreements.groupId, groupId)));
+    return agreement;
+  }
+
+  async getGroupAgreementsByGroupId(groupId: number): Promise<GroupAgreement[]> {
+    return await db
+      .select()
+      .from(groupAgreements)
+      .where(eq(groupAgreements.groupId, groupId));
+  }
+
+  async createGroupAgreement(agreementData: InsertGroupAgreement): Promise<GroupAgreement> {
+    const [agreement] = await db.insert(groupAgreements).values(agreementData).returning();
+    return agreement;
+  }
+
+  async hasUserAgreedToGroup(userId: string, groupId: number): Promise<boolean> {
+    const agreement = await this.getGroupAgreement(userId, groupId);
+    return agreement?.agreedToTerms === true;
   }
 
   // Helper methods for multi-group membership
