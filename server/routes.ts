@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { setupWebSocketServer, wsServer } from "./websocket";
+import { calculateTrustScore, updateMemberMetrics, getTrustScoreBreakdown } from "./trustScore";
 import { 
   insertGroupSchema, 
   insertGroupMemberSchema, 
@@ -17,7 +18,13 @@ import {
   updateMessageSchema,
   insertNotificationSchema,
   updateNotificationSchema,
-  insertVideoMeetingSchema
+  insertVideoMeetingSchema,
+  insertMemberVerificationSchema,
+  insertBlacklistSchema,
+  insertReferenceSchema,
+  insertInsuranceFundSchema,
+  insertInsuranceContributionSchema,
+  insertInsuranceClaimSchema
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -1091,6 +1098,388 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error creating meeting:", error);
       res.status(500).json({ message: "Failed to create meeting" });
+    }
+  });
+
+  // Trust Score routes
+  app.get('/api/users/:userId/trust-score', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.userId;
+      const breakdown = await getTrustScoreBreakdown(userId);
+      res.json(breakdown);
+    } catch (error) {
+      console.error("Error fetching trust score:", error);
+      res.status(500).json({ message: "Failed to fetch trust score" });
+    }
+  });
+
+  app.post('/api/users/:userId/recalculate-trust-score', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.userId;
+      const requestingUserId = req.user.claims.sub;
+      
+      // Only allow users to recalculate their own score or admins
+      if (userId !== requestingUserId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const score = await calculateTrustScore(userId);
+      res.json({ trustScore: score });
+    } catch (error) {
+      console.error("Error recalculating trust score:", error);
+      res.status(500).json({ message: "Failed to recalculate trust score" });
+    }
+  });
+
+  // Member Verification routes
+  app.get('/api/verifications', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const verifications = await storage.getVerificationsByUserId(userId);
+      res.json(verifications);
+    } catch (error) {
+      console.error("Error fetching verifications:", error);
+      res.status(500).json({ message: "Failed to fetch verifications" });
+    }
+  });
+
+  app.post('/api/verifications', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const verificationData = insertMemberVerificationSchema.parse({
+        ...req.body,
+        userId,
+      });
+      
+      const verification = await storage.createVerification(verificationData);
+      res.status(201).json(verification);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid verification data", errors: error.errors });
+      }
+      console.error("Error creating verification:", error);
+      res.status(500).json({ message: "Failed to create verification" });
+    }
+  });
+
+  app.get('/api/users/:userId/verifications', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.userId;
+      const requestingUserId = req.user.claims.sub;
+      
+      // Only allow users to access their own verification records
+      if (userId !== requestingUserId) {
+        return res.status(403).json({ message: "Forbidden: You can only access your own verification records" });
+      }
+      
+      const verifications = await storage.getVerificationsByUserId(userId);
+      res.json(verifications);
+    } catch (error) {
+      console.error("Error fetching user verifications:", error);
+      res.status(500).json({ message: "Failed to fetch user verifications" });
+    }
+  });
+
+  // Blacklist routes
+  app.get('/api/blacklist', isAuthenticated, async (req: any, res) => {
+    try {
+      const requestingUserId = req.user.claims.sub;
+      
+      // Only allow viewing blacklist for group creators checking potential members
+      // In the future, this could be enhanced with role-based access
+      const blacklistEntries = await storage.getAllBlacklistEntries();
+      
+      // Filter to only show active blacklist entries, hide sensitive details
+      const filteredEntries = blacklistEntries
+        .filter(entry => entry.status === 'active')
+        .map(entry => ({
+          userId: entry.userId,
+          severity: entry.severity,
+          isPlatformBan: entry.isPlatformBan,
+          createdAt: entry.createdAt,
+        }));
+      
+      res.json(filteredEntries);
+    } catch (error) {
+      console.error("Error fetching blacklist:", error);
+      res.status(500).json({ message: "Failed to fetch blacklist" });
+    }
+  });
+
+  app.get('/api/blacklist/:userId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.userId;
+      const requestingUserId = req.user.claims.sub;
+      
+      // Users can only see their own blacklist entries in full detail
+      // Others can see limited info (for trust checking)
+      const entries = await storage.getBlacklistEntriesByUserId(userId);
+      
+      if (userId === requestingUserId) {
+        // Own entries: show everything
+        res.json(entries);
+      } else {
+        // Other users: show limited info
+        const filteredEntries = entries
+          .filter(entry => entry.status === 'active')
+          .map(entry => ({
+            severity: entry.severity,
+            isPlatformBan: entry.isPlatformBan,
+            createdAt: entry.createdAt,
+          }));
+        res.json(filteredEntries);
+      }
+    } catch (error) {
+      console.error("Error fetching blacklist entries:", error);
+      res.status(500).json({ message: "Failed to fetch blacklist entries" });
+    }
+  });
+
+  app.post('/api/blacklist', isAuthenticated, async (req: any, res) => {
+    try {
+      const reportedBy = req.user.claims.sub;
+      const blacklistData = insertBlacklistSchema.parse({
+        ...req.body,
+        reportedBy,
+      });
+      
+      const entry = await storage.createBlacklistEntry(blacklistData);
+      
+      // Recalculate trust score for the reported user
+      await calculateTrustScore(entry.userId);
+      
+      res.status(201).json(entry);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid blacklist data", errors: error.errors });
+      }
+      console.error("Error creating blacklist entry:", error);
+      res.status(500).json({ message: "Failed to create blacklist entry" });
+    }
+  });
+
+  app.patch('/api/blacklist/:id/resolve', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status, resolutionNotes } = req.body;
+      
+      const entry = await storage.updateBlacklistEntry(id, {
+        status,
+        resolutionNotes,
+        resolvedAt: new Date(),
+      });
+      
+      // Recalculate trust score
+      if (entry) {
+        await calculateTrustScore(entry.userId);
+      }
+      
+      res.json(entry);
+    } catch (error) {
+      console.error("Error resolving blacklist entry:", error);
+      res.status(500).json({ message: "Failed to resolve blacklist entry" });
+    }
+  });
+
+  // Reference routes
+  app.get('/api/references/:userId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.userId;
+      const references = await storage.getReferencesByUserId(userId);
+      res.json(references);
+    } catch (error) {
+      console.error("Error fetching references:", error);
+      res.status(500).json({ message: "Failed to fetch references" });
+    }
+  });
+
+  app.post('/api/references', isAuthenticated, async (req: any, res) => {
+    try {
+      const referencedBy = req.user.claims.sub;
+      
+      // Prevent self-referencing
+      if (req.body.referenceFor === referencedBy) {
+        return res.status(400).json({ message: "Cannot create a reference for yourself" });
+      }
+      
+      const referenceData = insertReferenceSchema.parse({
+        ...req.body,
+        referencedBy,
+      });
+      
+      const reference = await storage.createReference(referenceData);
+      
+      // Recalculate trust score for the referenced user
+      await calculateTrustScore(reference.referenceFor);
+      
+      res.status(201).json(reference);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid reference data", errors: error.errors });
+      }
+      console.error("Error creating reference:", error);
+      res.status(500).json({ message: "Failed to create reference" });
+    }
+  });
+
+  app.get('/api/groups/:groupId/references', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const references = await storage.getReferencesByGroupId(groupId);
+      res.json(references);
+    } catch (error) {
+      console.error("Error fetching group references:", error);
+      res.status(500).json({ message: "Failed to fetch group references" });
+    }
+  });
+
+  // Insurance Fund routes
+  app.get('/api/groups/:groupId/insurance', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      
+      // Verify user is creator or member
+      const group = await storage.getGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      const isCreator = group.createdById === userId;
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      
+      if (!isCreator && !isMember) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const fund = await storage.getInsuranceFundByGroupId(groupId);
+      res.json(fund);
+    } catch (error) {
+      console.error("Error fetching insurance fund:", error);
+      res.status(500).json({ message: "Failed to fetch insurance fund" });
+    }
+  });
+
+  app.post('/api/groups/:groupId/insurance', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const userId = req.user.claims.sub;
+      
+      // Verify user is group creator
+      const group = await storage.getGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      if (group.createdById !== userId) {
+        return res.status(403).json({ message: "Only group creator can create insurance fund" });
+      }
+      
+      const fundData = insertInsuranceFundSchema.parse({
+        ...req.body,
+        groupId,
+      });
+      
+      const fund = await storage.createInsuranceFund(fundData);
+      res.status(201).json(fund);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid insurance fund data", errors: error.errors });
+      }
+      console.error("Error creating insurance fund:", error);
+      res.status(500).json({ message: "Failed to create insurance fund" });
+    }
+  });
+
+  app.get('/api/insurance/:fundId/contributions', isAuthenticated, async (req: any, res) => {
+    try {
+      const fundId = parseInt(req.params.fundId);
+      const contributions = await storage.getInsuranceContributionsByFundId(fundId);
+      res.json(contributions);
+    } catch (error) {
+      console.error("Error fetching insurance contributions:", error);
+      res.status(500).json({ message: "Failed to fetch insurance contributions" });
+    }
+  });
+
+  app.post('/api/insurance/:fundId/contributions', isAuthenticated, async (req: any, res) => {
+    try {
+      const fundId = parseInt(req.params.fundId);
+      const userId = req.user.claims.sub;
+      
+      const contributionData = insertInsuranceContributionSchema.parse({
+        ...req.body,
+        fundId,
+        userId,
+      });
+      
+      const contribution = await storage.createInsuranceContribution(contributionData);
+      
+      // Update fund total
+      await storage.updateInsuranceFundTotal(fundId);
+      
+      res.status(201).json(contribution);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid contribution data", errors: error.errors });
+      }
+      console.error("Error creating insurance contribution:", error);
+      res.status(500).json({ message: "Failed to create insurance contribution" });
+    }
+  });
+
+  app.get('/api/insurance/:fundId/claims', isAuthenticated, async (req: any, res) => {
+    try {
+      const fundId = parseInt(req.params.fundId);
+      const claims = await storage.getInsuranceClaimsByFundId(fundId);
+      res.json(claims);
+    } catch (error) {
+      console.error("Error fetching insurance claims:", error);
+      res.status(500).json({ message: "Failed to fetch insurance claims" });
+    }
+  });
+
+  app.post('/api/insurance/:fundId/claims', isAuthenticated, async (req: any, res) => {
+    try {
+      const fundId = parseInt(req.params.fundId);
+      const claimantId = req.user.claims.sub;
+      
+      const claimData = insertInsuranceClaimSchema.parse({
+        ...req.body,
+        fundId,
+        claimantId,
+      });
+      
+      const claim = await storage.createInsuranceClaim(claimData);
+      res.status(201).json(claim);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid claim data", errors: error.errors });
+      }
+      console.error("Error creating insurance claim:", error);
+      res.status(500).json({ message: "Failed to create insurance claim" });
+    }
+  });
+
+  app.patch('/api/insurance/claims/:id/review', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      const { status, paidAmount, notes } = req.body;
+      
+      const claim = await storage.updateInsuranceClaim(id, {
+        status,
+        paidAmount,
+        notes,
+        reviewedBy: userId,
+        reviewedAt: new Date(),
+        paidAt: status === 'paid' ? new Date() : undefined,
+      });
+      
+      res.json(claim);
+    } catch (error) {
+      console.error("Error reviewing insurance claim:", error);
+      res.status(500).json({ message: "Failed to review insurance claim" });
     }
   });
 

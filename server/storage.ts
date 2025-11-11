@@ -12,6 +12,12 @@ import {
   messages,
   notifications,
   videoMeetings,
+  memberVerifications,
+  blacklist,
+  references,
+  insuranceFunds,
+  insuranceContributions,
+  insuranceClaims,
   type User,
   type UpsertUser,
   type Group,
@@ -41,6 +47,18 @@ import {
   type UpdateNotification,
   type VideoMeeting,
   type InsertVideoMeeting,
+  type MemberVerification,
+  type InsertMemberVerification,
+  type Blacklist,
+  type InsertBlacklist,
+  type Reference,
+  type InsertReference,
+  type InsuranceFund,
+  type InsertInsuranceFund,
+  type InsuranceContribution,
+  type InsertInsuranceContribution,
+  type InsuranceClaim,
+  type InsertInsuranceClaim,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, or, inArray, between, gte, lte } from "drizzle-orm";
@@ -136,6 +154,31 @@ export interface IStorage {
   getVideoMeetingsByGroupId(groupId: number): Promise<VideoMeeting[]>;
   createVideoMeeting(meeting: InsertVideoMeeting): Promise<VideoMeeting>;
   updateVideoMeeting(id: number, meeting: Partial<InsertVideoMeeting>): Promise<VideoMeeting | undefined>;
+  
+  // Member verification operations
+  getVerificationsByUserId(userId: string): Promise<MemberVerification[]>;
+  createVerification(verification: InsertMemberVerification): Promise<MemberVerification>;
+  
+  // Blacklist operations
+  getAllBlacklistEntries(): Promise<Blacklist[]>;
+  getBlacklistEntriesByUserId(userId: string): Promise<Blacklist[]>;
+  createBlacklistEntry(entry: InsertBlacklist): Promise<Blacklist>;
+  updateBlacklistEntry(id: number, entry: Partial<Blacklist>): Promise<Blacklist | undefined>;
+  
+  // Reference operations
+  getReferencesByUserId(userId: string): Promise<Reference[]>;
+  createReference(reference: InsertReference): Promise<Reference>;
+  getReferencesByGroupId(groupId: number): Promise<Reference[]>;
+  
+  // Insurance fund operations
+  getInsuranceFundByGroupId(groupId: number): Promise<InsuranceFund | undefined>;
+  createInsuranceFund(fund: InsertInsuranceFund): Promise<InsuranceFund>;
+  getInsuranceContributionsByFundId(fundId: number): Promise<InsuranceContribution[]>;
+  createInsuranceContribution(contribution: InsertInsuranceContribution): Promise<InsuranceContribution>;
+  updateInsuranceFundTotal(fundId: number): Promise<void>;
+  getInsuranceClaimsByFundId(fundId: number): Promise<InsuranceClaim[]>;
+  createInsuranceClaim(claim: InsertInsuranceClaim): Promise<InsuranceClaim>;
+  updateInsuranceClaim(id: number, claim: Partial<InsuranceClaim>): Promise<InsuranceClaim | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -687,6 +730,132 @@ export class DatabaseStorage implements IStorage {
       .where(eq(videoMeetings.id, id))
       .returning();
     return meeting;
+  }
+
+  // Member verification operations
+  async getVerificationsByUserId(userId: string): Promise<MemberVerification[]> {
+    return await db
+      .select()
+      .from(memberVerifications)
+      .where(eq(memberVerifications.userId, userId))
+      .orderBy(desc(memberVerifications.submittedAt));
+  }
+
+  async createVerification(verificationData: InsertMemberVerification): Promise<MemberVerification> {
+    const [verification] = await db.insert(memberVerifications).values(verificationData).returning();
+    return verification;
+  }
+
+  // Blacklist operations
+  async getAllBlacklistEntries(): Promise<Blacklist[]> {
+    return await db.select().from(blacklist).orderBy(desc(blacklist.createdAt));
+  }
+
+  async getBlacklistEntriesByUserId(userId: string): Promise<Blacklist[]> {
+    return await db
+      .select()
+      .from(blacklist)
+      .where(eq(blacklist.userId, userId))
+      .orderBy(desc(blacklist.createdAt));
+  }
+
+  async createBlacklistEntry(entryData: InsertBlacklist): Promise<Blacklist> {
+    const [entry] = await db.insert(blacklist).values(entryData).returning();
+    return entry;
+  }
+
+  async updateBlacklistEntry(id: number, entryData: Partial<Blacklist>): Promise<Blacklist | undefined> {
+    const [entry] = await db
+      .update(blacklist)
+      .set(entryData)
+      .where(eq(blacklist.id, id))
+      .returning();
+    return entry;
+  }
+
+  // Reference operations
+  async getReferencesByUserId(userId: string): Promise<Reference[]> {
+    return await db
+      .select()
+      .from(references)
+      .where(eq(references.referenceFor, userId))
+      .orderBy(desc(references.createdAt));
+  }
+
+  async createReference(referenceData: InsertReference): Promise<Reference> {
+    const [reference] = await db.insert(references).values(referenceData).returning();
+    return reference;
+  }
+
+  async getReferencesByGroupId(groupId: number): Promise<Reference[]> {
+    return await db
+      .select()
+      .from(references)
+      .where(eq(references.groupId, groupId))
+      .orderBy(desc(references.createdAt));
+  }
+
+  // Insurance fund operations
+  async getInsuranceFundByGroupId(groupId: number): Promise<InsuranceFund | undefined> {
+    const [fund] = await db
+      .select()
+      .from(insuranceFunds)
+      .where(eq(insuranceFunds.groupId, groupId));
+    return fund;
+  }
+
+  async createInsuranceFund(fundData: InsertInsuranceFund): Promise<InsuranceFund> {
+    const [fund] = await db.insert(insuranceFunds).values(fundData).returning();
+    return fund;
+  }
+
+  async getInsuranceContributionsByFundId(fundId: number): Promise<InsuranceContribution[]> {
+    return await db
+      .select()
+      .from(insuranceContributions)
+      .where(eq(insuranceContributions.fundId, fundId))
+      .orderBy(desc(insuranceContributions.contributedAt));
+  }
+
+  async createInsuranceContribution(contributionData: InsertInsuranceContribution): Promise<InsuranceContribution> {
+    const [contribution] = await db.insert(insuranceContributions).values(contributionData).returning();
+    return contribution;
+  }
+
+  async updateInsuranceFundTotal(fundId: number): Promise<void> {
+    // Calculate total contributions for this fund
+    const contributions = await this.getInsuranceContributionsByFundId(fundId);
+    const total = contributions.reduce((sum, c) => sum + parseFloat(c.amount.toString()), 0);
+    
+    await db
+      .update(insuranceFunds)
+      .set({ 
+        totalFund: total.toString(),
+        updatedAt: new Date()
+      })
+      .where(eq(insuranceFunds.id, fundId));
+  }
+
+  async getInsuranceClaimsByFundId(fundId: number): Promise<InsuranceClaim[]> {
+    return await db
+      .select()
+      .from(insuranceClaims)
+      .where(eq(insuranceClaims.fundId, fundId))
+      .orderBy(desc(insuranceClaims.createdAt));
+  }
+
+  async createInsuranceClaim(claimData: InsertInsuranceClaim): Promise<InsuranceClaim> {
+    const [claim] = await db.insert(insuranceClaims).values(claimData).returning();
+    return claim;
+  }
+
+  async updateInsuranceClaim(id: number, claimData: Partial<InsuranceClaim>): Promise<InsuranceClaim | undefined> {
+    const [claim] = await db
+      .update(insuranceClaims)
+      .set(claimData)
+      .where(eq(insuranceClaims.id, id))
+      .returning();
+    return claim;
   }
 }
 

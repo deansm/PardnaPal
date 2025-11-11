@@ -363,3 +363,163 @@ export const insertVideoMeetingSchema = createInsertSchema(videoMeetings)
 
 export type InsertVideoMeeting = z.infer<typeof insertVideoMeetingSchema>;
 export type VideoMeeting = typeof videoMeetings.$inferSelect;
+
+// Member verifications table - ID and document verification for high-value groups
+export const memberVerifications = pgTable("member_verifications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  verificationType: varchar("verification_type", { length: 50 }).notNull(), // 'government_id', 'proof_of_address', 'employment', 'other'
+  documentUrl: varchar("document_url", { length: 500 }).notNull(),
+  status: varchar("status", { length: 50 }).notNull().default('pending'), // 'pending', 'approved', 'rejected'
+  verifiedBy: varchar("verified_by").references(() => users.id),
+  notes: text("notes"),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  verifiedAt: timestamp("verified_at"),
+}, (table) => [
+  index("member_verifications_user_idx").on(table.userId),
+  index("member_verifications_status_idx").on(table.status),
+]);
+
+export const insertMemberVerificationSchema = createInsertSchema(memberVerifications).omit({
+  id: true,
+  submittedAt: true,
+  verifiedAt: true,
+});
+
+export type InsertMemberVerification = z.infer<typeof insertMemberVerificationSchema>;
+export type MemberVerification = typeof memberVerifications.$inferSelect;
+
+// Blacklist table - Track problematic members across platform
+export const blacklist = pgTable("blacklist", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  reportedBy: varchar("reported_by").notNull().references(() => users.id),
+  groupId: integer("group_id").references(() => groups.id, { onDelete: 'cascade' }),
+  reason: text("reason").notNull(),
+  severity: varchar("severity", { length: 50 }).notNull().default('medium'), // 'low', 'medium', 'high', 'critical'
+  status: varchar("status", { length: 50 }).notNull().default('active'), // 'active', 'resolved', 'disputed'
+  evidenceUrls: text("evidence_urls").array(),
+  resolutionNotes: text("resolution_notes"),
+  isPlatformBan: boolean("is_platform_ban").notNull().default(false), // True = banned from all groups
+  createdAt: timestamp("created_at").defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+}, (table) => [
+  index("blacklist_user_idx").on(table.userId),
+  index("blacklist_status_idx").on(table.status),
+]);
+
+export const insertBlacklistSchema = createInsertSchema(blacklist).omit({
+  id: true,
+  createdAt: true,
+  resolvedAt: true,
+});
+
+export type InsertBlacklist = z.infer<typeof insertBlacklistSchema>;
+export type Blacklist = typeof blacklist.$inferSelect;
+
+// References table - Member endorsements and vouching system
+export const references = pgTable("references", {
+  id: serial("id").primaryKey(),
+  referenceFor: varchar("reference_for").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  referencedBy: varchar("referenced_by").notNull().references(() => users.id),
+  groupId: integer("group_id").references(() => groups.id, { onDelete: 'cascade' }),
+  rating: integer("rating").notNull(), // 1-5 stars
+  relationship: varchar("relationship", { length: 100 }), // 'previous_group_member', 'family', 'friend', 'colleague'
+  comment: text("comment"),
+  trustworthiness: integer("trustworthiness"), // 1-5 scale
+  communication: integer("communication"), // 1-5 scale
+  reliability: integer("reliability"), // 1-5 scale
+  isPublic: boolean("is_public").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("references_for_idx").on(table.referenceFor),
+  index("references_by_idx").on(table.referencedBy),
+  uniqueIndex("references_unique_idx").on(table.referenceFor, table.referencedBy, table.groupId),
+]);
+
+export const insertReferenceSchema = createInsertSchema(references, {
+  rating: z.number().min(1).max(5),
+  trustworthiness: z.number().min(1).max(5).optional(),
+  communication: z.number().min(1).max(5).optional(),
+  reliability: z.number().min(1).max(5).optional(),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertReference = z.infer<typeof insertReferenceSchema>;
+export type Reference = typeof references.$inferSelect;
+
+// Insurance fund table - Group-level insurance fund configuration
+export const insuranceFunds = pgTable("insurance_funds", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull().unique().references(() => groups.id, { onDelete: 'cascade' }),
+  contributionPercentage: decimal("contribution_percentage", { precision: 5, scale: 2 }).notNull(), // % of hand amount
+  totalFund: decimal("total_fund", { precision: 12, scale: 2 }).notNull().default('0'),
+  minBalance: decimal("min_balance", { precision: 12, scale: 2 }),
+  maxPayout: decimal("max_payout", { precision: 12, scale: 2 }),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertInsuranceFundSchema = createInsertSchema(insuranceFunds).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertInsuranceFund = z.infer<typeof insertInsuranceFundSchema>;
+export type InsuranceFund = typeof insuranceFunds.$inferSelect;
+
+// Insurance contributions table - Track member contributions to insurance fund
+export const insuranceContributions = pgTable("insurance_contributions", {
+  id: serial("id").primaryKey(),
+  fundId: integer("fund_id").notNull().references(() => insuranceFunds.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  paymentId: integer("payment_id").references(() => payments.id, { onDelete: 'set null' }),
+  contributedAt: timestamp("contributed_at").defaultNow(),
+}, (table) => [
+  index("insurance_contributions_fund_idx").on(table.fundId),
+  index("insurance_contributions_user_idx").on(table.userId),
+]);
+
+export const insertInsuranceContributionSchema = createInsertSchema(insuranceContributions).omit({
+  id: true,
+  contributedAt: true,
+});
+
+export type InsertInsuranceContribution = z.infer<typeof insertInsuranceContributionSchema>;
+export type InsuranceContribution = typeof insuranceContributions.$inferSelect;
+
+// Insurance claims table - Track claims against insurance fund
+export const insuranceClaims = pgTable("insurance_claims", {
+  id: serial("id").primaryKey(),
+  fundId: integer("fund_id").notNull().references(() => insuranceFunds.id, { onDelete: 'cascade' }),
+  claimantId: varchar("claimant_id").notNull().references(() => users.id),
+  defaulterId: varchar("defaulter_id").notNull().references(() => users.id),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  reason: text("reason").notNull(),
+  status: varchar("status", { length: 50 }).notNull().default('pending'), // 'pending', 'approved', 'rejected', 'paid'
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  paidAmount: decimal("paid_amount", { precision: 10, scale: 2 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  reviewedAt: timestamp("reviewed_at"),
+  paidAt: timestamp("paid_at"),
+}, (table) => [
+  index("insurance_claims_fund_idx").on(table.fundId),
+  index("insurance_claims_claimant_idx").on(table.claimantId),
+  index("insurance_claims_status_idx").on(table.status),
+]);
+
+export const insertInsuranceClaimSchema = createInsertSchema(insuranceClaims).omit({
+  id: true,
+  createdAt: true,
+  reviewedAt: true,
+  paidAt: true,
+});
+
+export type InsertInsuranceClaim = z.infer<typeof insertInsuranceClaimSchema>;
+export type InsuranceClaim = typeof insuranceClaims.$inferSelect;
