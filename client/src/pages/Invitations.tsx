@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Invitation } from "@shared/schema";
-import { Mail, Check, X, Calendar, User } from "lucide-react";
+import { Mail, Check, X, Calendar, User, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import Navbar from "@/components/Navbar";
@@ -86,6 +86,17 @@ export default function Invitations() {
     <div className="min-h-screen bg-background">
       <Navbar />
       <div className="container mx-auto p-3 sm:p-6 max-w-4xl">
+        <div className="mb-4">
+          <Button
+            variant="ghost"
+            className="gap-2 mb-4"
+            onClick={() => setLocation("/")}
+            data-testid="button-back-to-dashboard"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Dashboard
+          </Button>
+        </div>
         <div className="mb-6">
           <h1 className="text-2xl sm:text-3xl font-bold font-accent" data-testid="text-invitations-title">
             Invitations
