@@ -1,5 +1,6 @@
 import Navbar from "@/components/Navbar";
 import GroupCard from "@/components/GroupCard";
+import ExportButton from "@/components/ExportButton";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { useLocation } from "wouter";
@@ -38,14 +39,22 @@ export default function Groups() {
               Manage all your pardner groups
             </p>
           </div>
-          <Button
-            className="gap-2"
-            onClick={() => setLocation("/create-group")}
-            data-testid="button-create-new-group"
-          >
-            <Plus className="h-4 w-4" />
-            Create New Group
-          </Button>
+          <div className="flex items-center gap-2">
+            {groups.length > 0 && (
+              <ExportButton
+                type="groups"
+                groups={groups}
+              />
+            )}
+            <Button
+              className="gap-2"
+              onClick={() => setLocation("/create-group")}
+              data-testid="button-create-new-group"
+            >
+              <Plus className="h-4 w-4" />
+              Create New Group
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4">

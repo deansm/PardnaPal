@@ -2,6 +2,17 @@ import type { Group, GroupMember, Payment } from "@shared/schema";
 import { format } from "date-fns";
 import { generatePayoutSchedule } from "@/lib/payoutSchedule";
 
+function escapeCSVCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const str = String(value);
+  // RFC 4180: Escape double quotes by doubling them
+  return str.replace(/"/g, '""');
+}
+
+function formatCSVRow(cells: (string | number | null | undefined)[]): string {
+  return cells.map(cell => `"${escapeCSVCell(cell)}"`).join(",");
+}
+
 export function downloadCSV(csv: string, filename: string) {
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const link = document.createElement("a");
@@ -26,8 +37,8 @@ export function exportGroupMembersCSV(group: Group, members: GroupMember[]) {
   ]);
 
   const csv = [
-    headers.join(","),
-    ...rows.map((row) => row.map((cell) => `"${cell}"`).join(",")),
+    formatCSVRow(headers),
+    ...rows.map(row => formatCSVRow(row)),
   ].join("\n");
 
   const filename = `${group.name.replace(/[^a-z0-9]/gi, "_")}_members_${format(new Date(), "yyyyMMdd")}.csv`;
@@ -41,7 +52,7 @@ export function exportPayoutScheduleCSV(group: Group, members: GroupMember[]) {
   const rows = schedule.map((entry, index) => [
     format(entry.date, "yyyy-MM-dd"),
     entry.memberName,
-    entry.amount.toString(),
+    entry.amount,
     entry.isCompleted
       ? "Completed"
       : entry.isNext
@@ -50,8 +61,8 @@ export function exportPayoutScheduleCSV(group: Group, members: GroupMember[]) {
   ]);
 
   const csv = [
-    headers.join(","),
-    ...rows.map((row) => row.map((cell) => `"${cell}"`).join(",")),
+    formatCSVRow(headers),
+    ...rows.map(row => formatCSVRow(row)),
   ].join("\n");
 
   const filename = `${group.name.replace(/[^a-z0-9]/gi, "_")}_payout_schedule_${format(new Date(), "yyyyMMdd")}.csv`;
@@ -59,33 +70,37 @@ export function exportPayoutScheduleCSV(group: Group, members: GroupMember[]) {
 }
 
 export function exportGroupSummaryCSV(group: Group, members: GroupMember[]) {
-  const csv = [
-    "Group Summary",
-    "",
-    "Group Details",
-    `"Group Name","${group.name}"`,
-    `"Description","${group.description || ""}"`,
-    `"Contribution Amount","$${group.handAmount}"`,
-    `"Payment Frequency","${group.paymentFrequency}"`,
-    `"Total Members","${group.totalMembers}"`,
-    `"Start Date","${format(new Date(group.startDate), "yyyy-MM-dd")}"`,
-    `"End Date","${group.endDate ? format(new Date(group.endDate), "yyyy-MM-dd") : "Not set"}"`,
-    `"Payout Method","${group.payoutMethod}"`,
-    `"Created On","${group.createdAt ? format(new Date(group.createdAt), "yyyy-MM-dd") : "Unknown"}"`,
-    "",
-    "Financial Summary",
-    `"Total Cycles","${group.totalMembers}"`,
-    `"Per Cycle Contribution","$${group.handAmount}"`,
-    `"Total Fund Per Cycle","$${parseFloat(group.handAmount) * members.length}"`,
-    `"Each Member Pays Total","$${parseFloat(group.handAmount) * group.totalMembers}"`,
-    `"Each Member Receives","$${parseFloat(group.handAmount) * group.totalMembers}"`,
-    "",
-    "Member Statistics",
-    `"Current Members","${members.length}"`,
-    `"Active Members","${members.filter((m) => m.status === 'active').length}"`,
-    `"Slots Remaining","${group.totalMembers - members.length}"`,
-  ].join("\n");
+  const handAmount = typeof group.handAmount === 'number' ? group.handAmount : 0;
+  const totalMembers = group.totalMembers || 0;
+  
+  const rows = [
+    ["Group Summary"],
+    [],
+    ["Group Details"],
+    ["Group Name", group.name],
+    ["Description", group.description || ""],
+    ["Contribution Amount", `$${handAmount}`],
+    ["Payment Frequency", group.paymentFrequency],
+    ["Total Members", totalMembers],
+    ["Start Date", format(new Date(group.startDate), "yyyy-MM-dd")],
+    ["End Date", group.endDate ? format(new Date(group.endDate), "yyyy-MM-dd") : "Not set"],
+    ["Payout Method", group.payoutMethod],
+    ["Created On", group.createdAt ? format(new Date(group.createdAt), "yyyy-MM-dd") : "Unknown"],
+    [],
+    ["Financial Summary"],
+    ["Total Cycles", totalMembers],
+    ["Per Cycle Contribution", `$${handAmount}`],
+    ["Total Fund Per Cycle", `$${handAmount * members.length}`],
+    ["Each Member Pays Total", `$${handAmount * totalMembers}`],
+    ["Each Member Receives", `$${handAmount * totalMembers}`],
+    [],
+    ["Member Statistics"],
+    ["Current Members", members.length],
+    ["Active Members", members.filter((m) => m.status === 'active').length],
+    ["Slots Remaining", totalMembers - members.length],
+  ];
 
+  const csv = rows.map(row => formatCSVRow(row)).join("\n");
   const filename = `${group.name.replace(/[^a-z0-9]/gi, "_")}_summary_${format(new Date(), "yyyyMMdd")}.csv`;
   downloadCSV(csv, filename);
 }
@@ -110,15 +125,15 @@ export function exportPaymentHistoryCSV(
       : format(new Date(payment.dueDate), "yyyy-MM-dd"),
     payment.memberId?.toString() || "",
     payment.groupId?.toString() || "",
-    payment.amount.toString(),
+    payment.amount,
     payment.status,
     payment.paymentMethod || "",
     payment.notes || "",
   ]);
 
   const csv = [
-    headers.join(","),
-    ...rows.map((row) => row.map((cell) => `"${cell}"`).join(",")),
+    formatCSVRow(headers),
+    ...rows.map(row => formatCSVRow(row)),
   ].join("\n");
 
   const filename = `${groupName.replace(/[^a-z0-9]/gi, "_")}_payment_history_${format(new Date(), "yyyyMMdd")}.csv`;
@@ -135,18 +150,21 @@ export function exportAllGroupsCSV(groups: Group[]) {
     "Status",
   ];
 
-  const rows = groups.map((group) => [
-    group.name,
-    `$${group.handAmount}`,
-    group.paymentFrequency,
-    group.totalMembers.toString(),
-    format(new Date(group.startDate), "yyyy-MM-dd"),
-    group.status,
-  ]);
+  const rows = groups.map((group) => {
+    const handAmount = typeof group.handAmount === 'number' ? group.handAmount : 0;
+    return [
+      group.name,
+      `$${handAmount}`,
+      group.paymentFrequency,
+      group.totalMembers,
+      format(new Date(group.startDate), "yyyy-MM-dd"),
+      group.status,
+    ];
+  });
 
   const csv = [
-    headers.join(","),
-    ...rows.map((row) => row.map((cell) => `"${cell}"`).join(",")),
+    formatCSVRow(headers),
+    ...rows.map(row => formatCSVRow(row)),
   ].join("\n");
 
   const filename = `all_groups_${format(new Date(), "yyyyMMdd")}.csv`;
