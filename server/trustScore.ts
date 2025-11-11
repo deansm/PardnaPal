@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { memberMetrics, groupMembers, groups, userProfiles, payments, blacklist, type MemberMetric, type Blacklist } from "@shared/schema";
+import { memberMetrics, groupMembers, groups, userProfiles, payments, blacklist, references, type MemberMetric, type Blacklist } from "@shared/schema";
 import { eq, and, sql, desc } from "drizzle-orm";
 
 /**
@@ -166,12 +166,17 @@ export async function getTrustScoreBreakdown(userId: string) {
 
   const totalPayments = metrics.reduce((sum: number, m: MemberMetric) => sum + (m.totalPayments || 0), 0);
   const onTimePayments = metrics.reduce((sum: number, m: MemberMetric) => sum + (m.onTimePayments || 0), 0);
-  const punctualityRate = totalPayments > 0 ? (onTimePayments / totalPayments) * 100 : 0;
+  const latePayments = metrics.reduce((sum: number, m: MemberMetric) => sum + (m.latePayments || 0), 0);
+  const punctualityRate = totalPayments > 0 ? onTimePayments / totalPayments : 0;
+  const punctualityScore = punctualityRate * 40;
 
   const groupsJoined = await db
     .select({ count: sql<number>`count(*)` })
     .from(groupMembers)
     .where(eq(groupMembers.userId, userId));
+
+  const participationCount = Number(groupsJoined[0]?.count || 0);
+  const participationScore = Math.min((participationCount / 5) * 25, 25);
 
   const completedGroups = await db
     .select({ count: sql<number>`count(*)` })
@@ -184,10 +189,21 @@ export async function getTrustScoreBreakdown(userId: string) {
       )
     );
 
-  const participationCount = Number(groupsJoined[0]?.count || 0);
   const completedCount = Number(completedGroups[0]?.count || 0);
-  const completionRate = participationCount > 0 ? (completedCount / participationCount) * 100 : 0;
+  const completionRate = participationCount > 0 ? completedCount / participationCount : 0;
+  const completionScore = completionRate * 20;
 
+  // Get references data
+  const referencesData = await db
+    .select()
+    .from(references)
+    .where(eq(references.toUserId, userId));
+  
+  const totalReferences = referencesData.length;
+  const positiveReferences = referencesData.filter((r) => r.overallRating >= 4).length;
+  const referenceBonus = Math.min((totalReferences / 10) * 10, 10);
+
+  // Get blacklist data
   const blacklistEntries = await db
     .select()
     .from(blacklist)
@@ -198,17 +214,38 @@ export async function getTrustScoreBreakdown(userId: string) {
       )
     );
 
+  let blacklistPenalty = 0;
+  blacklistEntries.forEach((entry: Blacklist) => {
+    if (entry.isPlatformBan) {
+      blacklistPenalty += 50;
+    } else if (entry.severity === 'critical') {
+      blacklistPenalty += 20;
+    } else if (entry.severity === 'high') {
+      blacklistPenalty += 15;
+    } else if (entry.severity === 'medium') {
+      blacklistPenalty += 10;
+    } else if (entry.severity === 'low') {
+      blacklistPenalty += 5;
+    }
+  });
+
   const currentScore = await calculateTrustScore(userId);
 
   return {
-    overallScore: currentScore,
-    punctualityRate: punctualityRate.toFixed(1),
-    totalPayments,
-    onTimePayments,
-    groupsJoined: participationCount,
-    groupsCompleted: completedCount,
-    completionRate: completionRate.toFixed(1),
-    activeBlacklistEntries: blacklistEntries.length,
-    hasPlatformBan: blacklistEntries.some((e: Blacklist) => e.isPlatformBan),
+    score: Math.round(currentScore),
+    punctualityScore: Math.round(punctualityScore),
+    participationScore: Math.round(participationScore),
+    completionScore: Math.round(completionScore),
+    referenceBonus: Math.round(referenceBonus),
+    blacklistPenalty: -Math.round(blacklistPenalty),
+    metrics: {
+      totalPayments,
+      onTimePayments,
+      latePayments,
+      groupsCompleted: completedCount,
+      groupsJoined: participationCount,
+      totalReferences,
+      positiveReferences,
+    },
   };
 }

@@ -56,7 +56,7 @@ export default function MemberVerification({ userId, isOwnProfile = false, class
   });
 
   const submitVerificationMutation = useMutation({
-    mutationFn: async (data: { documentType: string; documentUrl: string; notes?: string }) => {
+    mutationFn: async (data: { verificationType: string; documentUrl: string; notes?: string }) => {
       return await apiRequest("POST", "/api/verifications", data);
     },
     onSuccess: () => {
@@ -90,7 +90,7 @@ export default function MemberVerification({ userId, isOwnProfile = false, class
     }
 
     submitVerificationMutation.mutate({
-      documentType,
+      verificationType: documentType,
       documentUrl: documentUrl.trim(),
       notes: notes.trim() || undefined,
     });
