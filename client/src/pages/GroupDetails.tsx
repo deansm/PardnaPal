@@ -10,6 +10,7 @@ import InviteMemberDialog from "@/components/InviteMemberDialog";
 import GroupChat from "@/components/GroupChat";
 import VideoMeetings from "@/components/VideoMeetings";
 import ExportButton from "@/components/ExportButton";
+import InsuranceFund from "@/components/InsuranceFund";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -161,12 +162,13 @@ export default function GroupDetails() {
         </div>
 
         <Tabs defaultValue="members" className="space-y-6">
-          <TabsList className="w-full grid grid-cols-5">
+          <TabsList className="w-full grid grid-cols-6">
             <TabsTrigger value="members" data-testid="tab-members" className="text-xs sm:text-sm">Members</TabsTrigger>
             <TabsTrigger value="schedule" data-testid="tab-schedule" className="text-xs sm:text-sm">Schedule</TabsTrigger>
             <TabsTrigger value="activity" data-testid="tab-activity" className="text-xs sm:text-sm">Activity</TabsTrigger>
             <TabsTrigger value="meetings" data-testid="tab-meetings" className="text-xs sm:text-sm">Meetings</TabsTrigger>
             <TabsTrigger value="chat" data-testid="tab-chat" className="text-xs sm:text-sm">Chat</TabsTrigger>
+            <TabsTrigger value="insurance" data-testid="tab-insurance" className="text-xs sm:text-sm">Insurance</TabsTrigger>
           </TabsList>
 
           <TabsContent value="members" className="space-y-4">
@@ -260,6 +262,14 @@ export default function GroupDetails() {
 
           <TabsContent value="chat">
             <GroupChat groupId={parseInt(groupId)} creatorId={group.createdById} />
+          </TabsContent>
+
+          <TabsContent value="insurance">
+            <InsuranceFund 
+              groupId={parseInt(groupId)} 
+              isCreator={user?.id === group.createdById}
+              currentUserId={user?.id}
+            />
           </TabsContent>
         </Tabs>
       </div>

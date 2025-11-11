@@ -10,12 +10,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { User, Mail, Save } from "lucide-react";
+import { User, Mail, Save, Shield } from "lucide-react";
 import type { User as UserType } from "@shared/schema";
+import MemberVerification from "@/components/MemberVerification";
+import { useLocation } from "wouter";
 
 export default function Settings() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     firstName: user?.firstName || "",
@@ -206,6 +209,40 @@ export default function Settings() {
                   {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "N/A"}
                 </span>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="h-5 w-5" />
+                Trust & Verification
+              </CardTitle>
+              <CardDescription>
+                Manage your identity verification and trust features
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="border rounded-lg p-4 bg-muted/30">
+                <p className="text-sm mb-3">
+                  Build trust within the pardner community by verifying your identity and viewing your trust metrics.
+                </p>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setLocation("/profile")}
+                  className="w-full sm:w-auto gap-2"
+                  data-testid="button-view-trust-profile"
+                >
+                  <Shield className="h-4 w-4" />
+                  View Full Trust Profile
+                </Button>
+              </div>
+              
+              <Separator />
+              
+              {user && (
+                <MemberVerification userId={user.id} isOwnProfile={true} />
+              )}
             </CardContent>
           </Card>
 

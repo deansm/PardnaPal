@@ -4,11 +4,16 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserProfile, MemberMetric } from "@shared/schema";
 import { Edit, Star, TrendingUp, Calendar, DollarSign, ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useLocation } from "wouter";
+import TrustScoreDisplay from "@/components/TrustScoreDisplay";
+import MemberVerification from "@/components/MemberVerification";
+import BlacklistManagement from "@/components/BlacklistManagement";
+import ReferenceSystem from "@/components/ReferenceSystem";
 
 export default function Profile() {
   const [isEditing, setIsEditing] = useState(false);
@@ -159,57 +164,87 @@ export default function Profile() {
         </Card>
       </div>
 
-      {metricsLoading ? (
-        <Skeleton className="h-64" />
-      ) : metrics && metrics.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Participation History</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {metrics.map((metric) => (
-                <div
-                  key={metric.id}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 rounded-lg border"
-                  data-testid={`metric-${metric.groupId}`}
-                >
-                  <div className="flex-1">
-                    <p className="text-sm font-medium">Group #{metric.groupId}</p>
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      <Badge variant="secondary" className="text-xs">
-                        {metric.totalPayments || 0} payments
-                      </Badge>
-                      <Badge variant="secondary" className="text-xs">
-                        {metric.onTimePayments || 0} on-time
-                      </Badge>
-                      {metric.latePayments ? (
-                        <Badge variant="destructive" className="text-xs">
-                          {metric.latePayments} late
-                        </Badge>
-                      ) : null}
+      <Tabs defaultValue="overview" className="w-full">
+        <TabsList className="grid w-full grid-cols-3 mb-4" data-testid="tabs-profile">
+          <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
+          <TabsTrigger value="trust" data-testid="tab-trust">Trust & Verification</TabsTrigger>
+          <TabsTrigger value="references" data-testid="tab-references">References</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-6" data-testid="content-overview">
+          {metricsLoading ? (
+            <Skeleton className="h-64" />
+          ) : metrics && metrics.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Participation History</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {metrics.map((metric) => (
+                    <div
+                      key={metric.id}
+                      className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 rounded-lg border"
+                      data-testid={`metric-${metric.groupId}`}
+                    >
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Group #{metric.groupId}</p>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          <Badge variant="secondary" className="text-xs">
+                            {metric.totalPayments || 0} payments
+                          </Badge>
+                          <Badge variant="secondary" className="text-xs">
+                            {metric.onTimePayments || 0} on-time
+                          </Badge>
+                          {metric.latePayments ? (
+                            <Badge variant="destructive" className="text-xs">
+                              {metric.latePayments} late
+                            </Badge>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <DollarSign className="h-4 w-4 text-green-600 flex-shrink-0" />
+                        <span className="text-sm font-semibold" data-testid={`contributed-${metric.groupId}`}>
+                          ${parseFloat(metric.totalContributed || "0").toFixed(2)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="h-4 w-4 text-green-600 flex-shrink-0" />
-                    <span className="text-sm font-semibold" data-testid={`contributed-${metric.groupId}`}>
-                      ${parseFloat(metric.totalContributed || "0").toFixed(2)}
-                    </span>
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardContent className="p-6">
-            <p className="text-sm text-muted-foreground text-center">
-              No participation history yet. Join a pardner group to start building your trust score!
-            </p>
-          </CardContent>
-        </Card>
-      )}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardContent className="p-6">
+                <p className="text-sm text-muted-foreground text-center">
+                  No participation history yet. Join a pardner group to start building your trust score!
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="trust" className="space-y-6" data-testid="content-trust">
+          {user && (
+            <>
+              <TrustScoreDisplay userId={user.id} />
+              <MemberVerification userId={user.id} isOwnProfile={true} />
+              <BlacklistManagement userId={user.id} isOwnProfile={true} />
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="references" className="space-y-6" data-testid="content-references">
+          {user && (
+            <ReferenceSystem 
+              userId={user.id} 
+              currentUserId={user.id}
+              canGiveReference={false}
+            />
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
