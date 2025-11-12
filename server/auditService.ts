@@ -17,16 +17,26 @@ export class AuditService {
 
     const previousHash = previousLog?.currentHash || '0'.repeat(64);
 
-    // Create the log entry data with previous hash
+    // Create the log entry data with previous hash and stable timestamp
+    const createdAt = new Date();
     const logEntry = {
       ...data,
       previousHash,
+      createdAt,
     };
 
-    // Calculate the current hash (SHA-256 of the entry)
+    // Calculate the current hash (SHA-256 of stable, persisted data)
     const hashData = JSON.stringify({
-      ...logEntry,
-      timestamp: new Date().toISOString(),
+      userId: logEntry.userId,
+      action: logEntry.action,
+      entityType: logEntry.entityType,
+      entityId: logEntry.entityId,
+      metadata: logEntry.metadata,
+      ipAddress: logEntry.ipAddress,
+      userAgent: logEntry.userAgent,
+      requestId: logEntry.requestId,
+      previousHash: logEntry.previousHash,
+      createdAt: createdAt.toISOString(), // Use the same timestamp that gets persisted
     });
     const currentHash = crypto
       .createHash('sha256')

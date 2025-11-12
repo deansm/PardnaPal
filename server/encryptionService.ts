@@ -9,21 +9,25 @@ export class EncryptionService {
   private keyCache = new Map<string, { key: Buffer; version: number }>();
 
   constructor() {
-    // In production, this should come from a secure key management service
-    // For now, use environment variable or generate a secure key
-    const masterKeyString = process.env.ENCRYPTION_MASTER_KEY || this.generateMasterKey();
-    this.masterKey = Buffer.from(masterKeyString, 'hex');
-  }
+    // Master key MUST be provided - fail fast if missing
+    const masterKeyString = process.env.ENCRYPTION_MASTER_KEY;
+    
+    if (!masterKeyString) {
+      throw new Error(
+        'ENCRYPTION_MASTER_KEY environment variable is required. ' +
+        'Generate one with: openssl rand -hex 32'
+      );
+    }
 
-  /**
-   * Generate a secure master key (should be stored securely and never regenerated)
-   */
-  private generateMasterKey(): string {
-    // In production, this should be fetched from a KMS service
-    // This is for development only
-    const key = crypto.randomBytes(32).toString('hex');
-    console.warn('⚠️ Generated new master key. Store this securely:', key);
-    return key;
+    // Validate key format and length
+    if (!/^[a-f0-9]{64}$/i.test(masterKeyString)) {
+      throw new Error(
+        'ENCRYPTION_MASTER_KEY must be a 64-character hex string (32 bytes). ' +
+        'Generate with: openssl rand -hex 32'
+      );
+    }
+
+    this.masterKey = Buffer.from(masterKeyString, 'hex');
   }
 
   /**
