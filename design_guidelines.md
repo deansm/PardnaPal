@@ -4,7 +4,15 @@
 
 **System Foundation**: Material Design principles adapted for fintech trust-building, with inspiration from modern payment apps (Cash App, Venmo) and financial dashboards (Stripe, Plaid). The design prioritizes mobile-first usability, financial transparency, and trust through clarity.
 
-**Cultural Integration**: Incorporate Jamaican visual identity through vibrant accent colors (Electric Cyan, Deep Navy, Accent Magenta), warm typography, and celebration of community values while maintaining professional financial credibility. The app name "Pardna" uses the authentic Jamaican Patois pronunciation.
+**Cultural Integration**: Incorporate Jamaican visual identity through authentic Jamaican flag colors (Gold #FCD116, Green #009B3A, Black accents), warm typography, and celebration of community values while maintaining professional financial credibility. The app name "Pardna" uses the authentic Jamaican Patois pronunciation.
+
+**Color Palette** (Jamaican Flag Colors):
+- **Primary (Gold)**: #FCD116 (HSL 48° 97% 54%) - The distinctive diagonal cross of the flag, used for primary actions and brand accents
+- **Secondary (Green)**: #009B3A (HSL 142° 70% 35%) - The triangular sections of the flag, used for secondary elements and success states  
+- **Black**: Used for text, backgrounds, and neutral elements, representing strength and resilience
+- **Destructive (Red)**: For warnings and critical actions
+
+The color scheme represents Jamaica's national identity: "Hardships there are, but the land is green and the sun shineth"
 
 ## Core Design Elements
 

@@ -12,7 +12,7 @@ Preferred communication style: Simple, everyday language.
 The application features a 4-step wizard for group creation with digital agreement acceptance, and flexible payout method selection (Fixed Rotation, Random Draw, Bidding). Invitation acceptance also includes digital agreement review. Mobile responsiveness is prioritized with optimized grid layouts, touch targets, and typography. The design incorporates a custom Jamaican-inspired color palette, Inter and Space Grotesk fonts, and accessibility-first components using Shadcn/ui (New York style) with Radix UI and Tailwind CSS.
 
 ### Technical Implementations
-The frontend is built with React and TypeScript, using Vite for bundling, Wouter for routing, TanStack Query for server state management, and React Hook Form with Zod for form validation.
+The frontend is built with React and TypeScript, using Vite for bundling, Wouter for routing, TanStack Query for server state management, and React Hook Form with Zod for form validation. The UI features authentic Jamaican flag colors (Gold #FCD116, Green #009B3A, Black) with PWA capabilities for offline access.
 
 The backend uses Express.js on Node.js with TypeScript. Authentication is managed via OpenID Connect (OIDC) with Replit Auth and Passport.js, using session-based authentication. Drizzle ORM provides type-safe database interactions with Neon serverless PostgreSQL, employing a schema-first design and Zod for runtime validation.
 
