@@ -207,7 +207,7 @@ export default function MemberVerification({ userId, isOwnProfile = false, class
         <Alert data-testid="alert-info">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription className="text-sm">
-            Verification is optional but may be required for certain high-value pardner groups. Approved documents are kept secure.
+            Verification is optional but may be required for certain high-value pardna groups. Approved documents are kept secure.
           </AlertDescription>
         </Alert>
 

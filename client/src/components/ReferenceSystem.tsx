@@ -171,7 +171,7 @@ export default function ReferenceSystem({
             References & Endorsements
           </CardTitle>
           <CardDescription data-testid="description-references">
-            {references.length} reference{references.length !== 1 ? 's' : ''} from pardner group members
+            {references.length} reference{references.length !== 1 ? 's' : ''} from pardna group members
           </CardDescription>
         </div>
         {canGiveReference && currentUserId !== userId && (
@@ -253,7 +253,7 @@ export default function ReferenceSystem({
           <Alert data-testid="alert-no-references">
             <MessageCircle className="h-4 w-4" />
             <AlertDescription>
-              No references yet. Build trust by participating in pardner groups.
+              No references yet. Build trust by participating in pardna groups.
             </AlertDescription>
           </Alert>
         ) : (

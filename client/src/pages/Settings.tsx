@@ -225,7 +225,7 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <div className="border rounded-lg p-4 bg-muted/30">
                 <p className="text-sm mb-3">
-                  Build trust within the pardner community by verifying your identity and viewing your trust metrics.
+                  Build trust within the pardna community by verifying your identity and viewing your trust metrics.
                 </p>
                 <Button 
                   variant="outline" 

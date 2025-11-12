@@ -133,7 +133,7 @@ export default function Profile() {
             <div className="text-xl sm:text-2xl font-bold" data-testid="text-total-groups">
               {totalGroups}
             </div>
-            <p className="text-xs text-muted-foreground">Active pardners</p>
+            <p className="text-xs text-muted-foreground">Active pardnas</p>
           </CardContent>
         </Card>
 
@@ -218,7 +218,7 @@ export default function Profile() {
             <Card>
               <CardContent className="p-6">
                 <p className="text-sm text-muted-foreground text-center">
-                  No participation history yet. Join a pardner group to start building your trust score!
+                  No participation history yet. Join a pardna group to start building your trust score!
                 </p>
               </CardContent>
             </Card>

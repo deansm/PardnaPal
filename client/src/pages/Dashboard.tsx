@@ -49,7 +49,7 @@ export default function Dashboard() {
               {getGreeting()}!
             </h1>
             <p className="text-muted-foreground mt-1">
-              Welcome to your pardner circle. One hand wash the other!
+              Welcome to your pardna circle. One hand wash the other!
             </p>
           </div>
           <Button
@@ -89,7 +89,7 @@ export default function Dashboard() {
                 <Card>
                   <CardContent className="py-12 text-center">
                     <p className="text-muted-foreground mb-4">
-                      You haven't joined any pardner groups yet
+                      You haven't joined any pardna groups yet
                     </p>
                     <Button onClick={() => setLocation("/create-group")}>
                       Create Your First Group

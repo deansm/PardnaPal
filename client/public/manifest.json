@@ -1,7 +1,7 @@
 {
-  "name": "Pardner - Jamaican Savings Circle",
-  "short_name": "Pardner",
-  "description": "Secure, transparent money pooling for trusted pardner groups. Track contributions, manage payouts, and build financial trust together.",
+  "name": "Pardna - Jamaican Savings Circle",
+  "short_name": "Pardna",
+  "description": "Secure, transparent money pooling for trusted pardna groups. Track contributions, manage payouts, and build financial trust together.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",

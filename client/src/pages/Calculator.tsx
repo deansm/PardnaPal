@@ -75,7 +75,7 @@ export default function Calculator() {
             Contribution Calculator
           </h1>
           <p className="text-muted-foreground mt-2">
-            Plan your pardner participation by exploring different contribution scenarios
+            Plan your pardna participation by exploring different contribution scenarios
           </p>
         </div>
 
@@ -300,7 +300,7 @@ export default function Calculator() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
                 <p className="text-xs text-blue-900 dark:text-blue-100">
-                  <strong>What is a Pardner?</strong> Unlike savings accounts or loans, pardner groups are community-based
+                  <strong>What is a Pardna?</strong> Unlike savings accounts or loans, pardna groups are community-based
                   rotating savings where each member gets a lump sum once per cycle. No interest, no fees—just mutual support.
                 </p>
               </div>

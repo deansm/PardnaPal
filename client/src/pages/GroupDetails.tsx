@@ -78,7 +78,7 @@ export default function GroupDetails() {
                 {group.name}
               </h1>
               <p className="text-muted-foreground mt-1">
-                {group.description || `${group.paymentFrequency} pardner group`}
+                {group.description || `${group.paymentFrequency} pardna group`}
               </p>
             </div>
             <div className="flex items-center gap-2">

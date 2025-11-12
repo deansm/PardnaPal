@@ -336,7 +336,7 @@ export default function InsuranceFund({ groupId, isCreator = false, currentUserI
                       <span className="text-sm text-muted-foreground">%</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Each member contributes this percentage of their pardner amount to the fund
+                      Each member contributes this percentage of their pardna amount to the fund
                     </p>
                   </div>
 

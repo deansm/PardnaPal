@@ -91,7 +91,7 @@ export default function InviteMemberDialog({
           <DialogTitle>Invite Group Member</DialogTitle>
           <DialogDescription>
             {canAddMoreMembers 
-              ? `Add a new member to your pardner group. ${totalMembers - currentMemberCount} spots remaining.`
+              ? `Add a new member to your pardna group. ${totalMembers - currentMemberCount} spots remaining.`
               : "This group is full. All member slots are filled."}
           </DialogDescription>
         </DialogHeader>
@@ -144,7 +144,7 @@ export default function InviteMemberDialog({
                 <Label htmlFor="message">Personal Message (optional)</Label>
                 <Input
                   id="message"
-                  placeholder="Join our pardner group!"
+                  placeholder="Join our pardna group!"
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   data-testid="input-invitation-message"

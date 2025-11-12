@@ -75,7 +75,7 @@ export default function AcceptInvitationDialog({
         <DialogHeader>
           <DialogTitle>Accept Invitation & Agreement</DialogTitle>
           <DialogDescription>
-            Please review and accept the group agreement to join this pardner
+            Please review and accept the group agreement to join this pardna
           </DialogDescription>
         </DialogHeader>
 
@@ -100,7 +100,7 @@ export default function AcceptInvitationDialog({
 
               <TabsContent value="agreement" className="space-y-4 mt-4">
                 <div className="p-6 bg-muted rounded-lg space-y-4 max-h-96 overflow-y-auto">
-              <h3 className="font-semibold text-lg">Pardner Group Agreement</h3>
+              <h3 className="font-semibold text-lg">Pardna Group Agreement</h3>
 
               <div className="space-y-3 text-sm">
                 <p>
@@ -112,7 +112,7 @@ export default function AcceptInvitationDialog({
                   <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
                     <li>
                       <strong>Contribution Commitment:</strong> I agree to contribute ${group.handAmount}{" "}
-                      {group.paymentFrequency} for the duration of this pardner group ({group.totalMembers} total members).
+                      {group.paymentFrequency} for the duration of this pardna group ({group.totalMembers} total members).
                     </li>
                     <li>
                       <strong>Payment Timing:</strong> Contributions must be made on or before the scheduled payment date. 
@@ -128,14 +128,14 @@ export default function AcceptInvitationDialog({
                       method as agreed upon by all members.
                     </li>
                     <li>
-                      <strong>Trust and Integrity:</strong> I understand that this pardner is based on trust and mutual accountability. 
+                      <strong>Trust and Integrity:</strong> I understand that this pardna is based on trust and mutual accountability. 
                       I commit to honoring my financial obligations to all group members.
                     </li>
                     <li>
                       <strong>Banker Role:</strong>{" "}
                       {group.rotateBanker
                         ? "The banker role will rotate among members each cycle. Each banker is responsible for collecting payments and distributing payouts during their term."
-                        : "The group creator serves as the banker, responsible for collecting payments and distributing payouts throughout the pardner cycle."}
+                        : "The group creator serves as the banker, responsible for collecting payments and distributing payouts throughout the pardna cycle."}
                     </li>
                     <li>
                       <strong>Withdrawal Policy:</strong> Members who withdraw before completing the full cycle forfeit their right to receive a payout 
@@ -182,7 +182,7 @@ export default function AcceptInvitationDialog({
                   I accept the terms and conditions
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  You must accept the agreement to join this pardner group
+                  You must accept the agreement to join this pardna group
                 </p>
               </div>
             </div>

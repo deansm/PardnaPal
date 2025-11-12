@@ -16,7 +16,7 @@ export default function LandingPage() {
       <div className="py-16 bg-gradient-to-br from-primary/10 via-background to-destructive/10">
         <div className="container mx-auto px-4 text-center space-y-6">
           <h2 className="text-3xl md:text-4xl font-bold font-accent" data-testid="text-cta-title">
-            Ready to Start Your Pardner?
+            Ready to Start Your Pardna?
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             Join thousands building financial security through trusted community savings circles
@@ -36,7 +36,7 @@ export default function LandingPage() {
 
       <footer className="border-t py-8">
         <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-          <p>© 2025 Pardner. Building financial trust together.</p>
+          <p>© 2025 Pardna. Building financial trust together.</p>
         </div>
       </footer>
     </div>

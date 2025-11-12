@@ -50,7 +50,7 @@ export default function Navbar() {
             <div className="flex items-center justify-center h-9 w-9 rounded-md bg-gradient-to-br from-primary to-destructive transition-transform group-hover:scale-105">
               <Users className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="text-xl font-bold font-accent bg-gradient-to-r from-primary to-destructive bg-clip-text text-transparent">Pardner</span>
+            <span className="text-xl font-bold font-accent bg-gradient-to-r from-primary to-destructive bg-clip-text text-transparent">Pardna</span>
           </div>
 
           {isAuthenticated && (

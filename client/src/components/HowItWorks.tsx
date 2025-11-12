@@ -6,7 +6,7 @@ const steps = [
     icon: UserPlus,
     step: "1",
     title: "Create Your Circle",
-    description: "Set up a pardner group with 4-12 trusted friends or family members. Choose contribution amount and frequency.",
+    description: "Set up a pardna group with 4-12 trusted friends or family members. Choose contribution amount and frequency.",
   },
   {
     icon: DollarSign,

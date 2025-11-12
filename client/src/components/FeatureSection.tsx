@@ -40,7 +40,7 @@ export default function FeatureSection() {
       <div className="container mx-auto px-4">
         <div className="text-center space-y-4 mb-12">
           <h2 className="text-3xl md:text-4xl font-bold font-accent" data-testid="text-features-title">
-            Everything You Need to Run a Pardner
+            Everything You Need to Run a Pardna
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             Built for the Caribbean diaspora and anyone who believes in community-based savings

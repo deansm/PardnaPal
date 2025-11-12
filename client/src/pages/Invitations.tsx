@@ -33,7 +33,7 @@ export default function Invitations() {
       setSelectedInvitation(null);
       toast({
         title: "Invitation accepted",
-        description: "You've joined the pardner group!",
+        description: "You've joined the pardna group!",
       });
     },
     onError: () => {
@@ -112,7 +112,7 @@ export default function Invitations() {
               <Mail className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground mb-2">No pending invitations</p>
               <p className="text-sm text-muted-foreground">
-                When someone invites you to join a pardner group, it will appear here
+                When someone invites you to join a pardna group, it will appear here
               </p>
             </CardContent>
           </Card>
@@ -123,7 +123,7 @@ export default function Invitations() {
                 <CardHeader>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <CardTitle className="text-base sm:text-lg">
-                      Pardner Group #{invitation.groupId}
+                      Pardna Group #{invitation.groupId}
                     </CardTitle>
                     <Badge variant="secondary" className="w-fit">Pending</Badge>
                   </div>

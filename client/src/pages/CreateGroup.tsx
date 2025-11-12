@@ -59,7 +59,7 @@ export default function CreateGroup() {
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
       toast({
         title: "Success!",
-        description: "Your pardner group has been created.",
+        description: "Your pardna group has been created.",
       });
       setLocation("/dashboard");
     },
@@ -196,7 +196,7 @@ export default function CreateGroup() {
         <div className="max-w-2xl mx-auto space-y-8">
           <div className="text-center space-y-2">
             <h1 className="text-3xl font-bold font-accent" data-testid="text-create-group-title">
-              Create New Pardner Group
+              Create New Pardna Group
             </h1>
             <p className="text-muted-foreground">
               Set up your savings circle in a few simple steps
@@ -258,7 +258,7 @@ export default function CreateGroup() {
                     <Label htmlFor="description">Description (Optional)</Label>
                     <Textarea
                       id="description"
-                      placeholder="What is this pardner for?"
+                      placeholder="What is this pardna for?"
                       value={formData.description}
                       onChange={(e) => handleInputChange("description", e.target.value)}
                       data-testid="input-group-description"
@@ -433,7 +433,7 @@ export default function CreateGroup() {
               {step === 4 && (
                 <div className="space-y-6">
                   <div className="p-6 bg-muted rounded-lg space-y-4 max-h-96 overflow-y-auto">
-                    <h3 className="font-semibold text-lg">Pardner Group Agreement</h3>
+                    <h3 className="font-semibold text-lg">Pardna Group Agreement</h3>
                     
                     <div className="space-y-3 text-sm">
                       <p><strong>Group Name:</strong> {formData.name}</p>
@@ -443,7 +443,7 @@ export default function CreateGroup() {
                         <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
                           <li>
                             <strong>Contribution Commitment:</strong> I agree to contribute ${formData.contributionAmount} {formData.frequency} 
-                            for the duration of this pardner group ({formData.memberCount} total members).
+                            for the duration of this pardna group ({formData.memberCount} total members).
                           </li>
                           <li>
                             <strong>Payment Timing:</strong> Contributions must be made on or before the scheduled payment date. 
@@ -454,13 +454,13 @@ export default function CreateGroup() {
                             as agreed upon by all members.
                           </li>
                           <li>
-                            <strong>Trust and Integrity:</strong> I understand that this pardner is based on trust and mutual accountability. 
+                            <strong>Trust and Integrity:</strong> I understand that this pardna is based on trust and mutual accountability. 
                             I commit to honoring my financial obligations to all group members.
                           </li>
                           <li>
                             <strong>Banker Role:</strong> {formData.rotateBanker 
                               ? "The banker role will rotate among members each cycle. Each banker is responsible for collecting payments and distributing payouts during their term."
-                              : "The group creator will serve as the banker, responsible for collecting payments and distributing payouts throughout the pardner cycle."}
+                              : "The group creator will serve as the banker, responsible for collecting payments and distributing payouts throughout the pardna cycle."}
                           </li>
                           <li>
                             <strong>Withdrawal Policy:</strong> Members who withdraw before completing the full cycle forfeit their right to receive a payout 
@@ -498,7 +498,7 @@ export default function CreateGroup() {
                         I accept the terms and conditions
                       </Label>
                       <p className="text-xs text-muted-foreground">
-                        You must accept the agreement to create this pardner group
+                        You must accept the agreement to create this pardna group
                       </p>
                     </div>
                   </div>

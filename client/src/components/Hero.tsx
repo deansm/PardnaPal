@@ -14,7 +14,7 @@ export default function Hero() {
             <div className="space-y-4">
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold font-accent leading-tight" data-testid="text-hero-title">
                 Build Wealth Together with{" "}
-                <span className="text-primary">Pardner</span>
+                <span className="text-primary">Pardna</span>
               </h1>
               <p className="text-lg md:text-xl text-muted-foreground leading-relaxed" data-testid="text-hero-subtitle">
                 Manage your Jamaican-style savings circle with transparency, trust, and automated tracking. Pool money with friends and family you trust.

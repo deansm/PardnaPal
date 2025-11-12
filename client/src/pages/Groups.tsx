@@ -36,7 +36,7 @@ export default function Groups() {
               My Groups
             </h1>
             <p className="text-muted-foreground mt-1">
-              Manage all your pardner groups
+              Manage all your pardna groups
             </p>
           </div>
           <div className="flex items-center gap-2">
