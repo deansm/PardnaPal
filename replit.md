@@ -1,7 +1,7 @@
-# Pardner - Jamaican Savings Circle Management App
+# Pardna - Jamaican Savings Circle Management App
 
 ## Overview
-Pardner is a mobile-first web application designed to manage Jamaican-style pardner groups (Rotating Savings and Credit Associations/ROSCAs). Its purpose is to facilitate secure, transparent money pooling among trusted individuals by providing features for contribution tracking, automated reminders, and flexible payout scheduling. The platform supports multiple concurrent groups and offers comprehensive financial oversight, aiming to build financial trust within communities.
+Pardna is a mobile-first web application designed to manage Jamaican-style pardna groups (Rotating Savings and Credit Associations/ROSCAs). Its purpose is to facilitate secure, transparent money pooling among trusted individuals by providing features for contribution tracking, automated reminders, and flexible payout scheduling. The platform supports multiple concurrent groups and offers comprehensive financial oversight, aiming to build financial trust within communities.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
@@ -17,7 +17,7 @@ The frontend is built with React and TypeScript, using Vite for bundling, Wouter
 The backend uses Express.js on Node.js with TypeScript. Authentication is managed via OpenID Connect (OIDC) with Replit Auth and Passport.js, using session-based authentication. Drizzle ORM provides type-safe database interactions with Neon serverless PostgreSQL, employing a schema-first design and Zod for runtime validation.
 
 ### Feature Specifications
-- **Group Management**: Creation and configuration of pardner groups, including end dates, payout methods, and banker rotation.
+- **Group Management**: Creation and configuration of pardna groups, including end dates, payout methods, and banker rotation.
 - **Invitation System**: Workflow for inviting members, accepting/declining invitations, and managing multi-group memberships.
 - **Digital Agreements**: Enforced agreement acceptance for transparency and compliance.
 - **Financial Tracking**: Contribution tracking, automated reminders, and flexible payout scheduling.

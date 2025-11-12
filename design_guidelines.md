@@ -1,10 +1,10 @@
-# Design Guidelines: Jamaican Pardner Management App
+# Design Guidelines: Jamaican Pardna Management App
 
 ## Design Approach
 
 **System Foundation**: Material Design principles adapted for fintech trust-building, with inspiration from modern payment apps (Cash App, Venmo) and financial dashboards (Stripe, Plaid). The design prioritizes mobile-first usability, financial transparency, and trust through clarity.
 
-**Cultural Integration**: Incorporate Jamaican visual identity through vibrant accent colors, warm typography, and celebration of community values while maintaining professional financial credibility.
+**Cultural Integration**: Incorporate Jamaican visual identity through vibrant accent colors (Electric Cyan, Deep Navy, Accent Magenta), warm typography, and celebration of community values while maintaining professional financial credibility. The app name "Pardna" uses the authentic Jamaican Patois pronunciation.
 
 ## Core Design Elements
 
