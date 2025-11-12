@@ -42,14 +42,15 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <nav className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-sm">
+      <div className="absolute inset-x-0 bottom-0 h-0.5 bg-gradient-to-r from-primary via-destructive to-primary opacity-60" />
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setLocation("/")} data-testid="button-logo">
-            <div className="flex items-center justify-center h-9 w-9 rounded-md bg-primary">
+          <div className="flex items-center gap-2 cursor-pointer group" onClick={() => setLocation("/")} data-testid="button-logo">
+            <div className="flex items-center justify-center h-9 w-9 rounded-md bg-gradient-to-br from-primary to-destructive transition-transform group-hover:scale-105">
               <Users className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="text-xl font-bold font-accent">Pardner</span>
+            <span className="text-xl font-bold font-accent bg-gradient-to-r from-primary to-destructive bg-clip-text text-transparent">Pardner</span>
           </div>
 
           {isAuthenticated && (

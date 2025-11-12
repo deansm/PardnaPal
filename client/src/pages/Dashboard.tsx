@@ -3,6 +3,7 @@ import DashboardStats from "@/components/DashboardStats";
 import GroupCard from "@/components/GroupCard";
 import PaymentTimeline from "@/components/PaymentTimeline";
 import NextPayoutWidget from "@/components/NextPayoutWidget";
+import { JamaicanPattern, JamaicanCircle } from "@/components/JamaicanPattern";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { useLocation } from "wouter";
@@ -26,18 +27,29 @@ export default function Dashboard() {
     queryKey: ["/api/dashboard/stats"],
   });
 
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good morning";
+    if (hour < 17) return "Good afternoon";
+    return "Good evening";
+  };
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background relative">
+      <JamaicanPattern />
+      <JamaicanCircle className="top-20 right-10 hidden lg:block" />
+      <JamaicanCircle className="bottom-40 left-20 hidden lg:block" />
+      
       <Navbar />
       
-      <div className="container mx-auto px-4 py-8 space-y-8">
+      <div className="container mx-auto px-4 py-8 space-y-8 relative z-10">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold font-accent" data-testid="text-dashboard-title">
-              Dashboard
+            <h1 className="text-3xl font-bold font-accent bg-gradient-to-r from-primary to-destructive bg-clip-text text-transparent" data-testid="text-dashboard-title">
+              {getGreeting()}!
             </h1>
             <p className="text-muted-foreground mt-1">
-              Welcome back! Here's your pardner overview
+              Welcome to your pardner circle. One hand wash the other!
             </p>
           </div>
           <Button
