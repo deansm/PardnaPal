@@ -43,6 +43,52 @@ export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type UserSmsPreferences = Pick<User, "phone" | "smsNotificationsEnabled">;
 
+// Audit logs table - Immutable audit trail for all financial and security events
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id),
+  action: varchar("action", { length: 100 }).notNull(), // e.g., 'payment.created', 'group.updated'
+  entityType: varchar("entity_type", { length: 50 }).notNull(), // e.g., 'payment', 'group', 'user'
+  entityId: varchar("entity_id", { length: 255 }).notNull(),
+  metadata: jsonb("metadata"), // Additional context (old values, new values, etc.)
+  ipAddress: varchar("ip_address", { length: 45 }),
+  userAgent: text("user_agent"),
+  requestId: varchar("request_id", { length: 100 }), // For tracing related actions
+  previousHash: varchar("previous_hash", { length: 64 }), // Hash chain for tamper detection
+  currentHash: varchar("current_hash", { length: 64 }), // SHA-256 of this record
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("audit_logs_user_idx").on(table.userId),
+  index("audit_logs_entity_idx").on(table.entityType, table.entityId),
+  index("audit_logs_created_at_idx").on(table.createdAt),
+  index("audit_logs_action_idx").on(table.action),
+]);
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
+  id: true,
+  createdAt: true,
+  currentHash: true,
+  previousHash: true,
+});
+
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+
+// Encryption keys table - For managing data encryption keys
+export const encryptionKeys = pgTable("encryption_keys", {
+  id: serial("id").primaryKey(),
+  keyName: varchar("key_name", { length: 100 }).notNull().unique(),
+  encryptedKey: text("encrypted_key").notNull(), // Encrypted with master key
+  keyVersion: integer("key_version").notNull().default(1),
+  algorithm: varchar("algorithm", { length: 50 }).notNull().default('aes-256-gcm'),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  rotatedAt: timestamp("rotated_at"),
+}, (table) => [
+  index("encryption_keys_name_idx").on(table.keyName),
+  index("encryption_keys_active_idx").on(table.isActive),
+]);
+
 // Pardna groups table
 export const groups = pgTable("groups", {
   id: serial("id").primaryKey(),
