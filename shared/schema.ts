@@ -33,12 +33,15 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
+  phone: varchar("phone", { length: 50 }),
+  smsNotificationsEnabled: boolean("sms_notifications_enabled").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type UserSmsPreferences = Pick<User, "phone" | "smsNotificationsEnabled">;
 
 // Pardna groups table
 export const groups = pgTable("groups", {

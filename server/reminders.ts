@@ -1,5 +1,6 @@
 import { storage } from './storage';
 import { addDays, isBefore, isAfter, startOfDay, endOfDay } from 'date-fns';
+import { sendSMS, SMSNotification } from './twilio';
 
 type PaymentReminderMetadata = { paymentId: number };
 type PayoutReminderMetadata = { payoutId: number };
@@ -37,16 +38,28 @@ export class ReminderService {
         });
         
         if (!alreadyNotified) {
+          const notificationMessage = `Your payment of $${payment.amount} for ${group.name} is overdue. Please make your payment as soon as possible.`;
+          
           await storage.createNotification({
             userId: member.userId,
             groupId: payment.groupId,
             type: 'payment_late',
             title: 'Payment Overdue',
-            message: `Your payment of $${payment.amount} for ${group.name} is overdue. Please make your payment as soon as possible.`,
+            message: notificationMessage,
             actionUrl: `/group/${payment.groupId}`,
             metadata: { paymentId: payment.id },
             isRead: false,
           });
+          
+          // Send SMS if enabled and phone number available
+          const user = await storage.getUserById(member.userId);
+          if (user?.smsNotificationsEnabled && user?.phone) {
+            await sendSMS({
+              to: user.phone,
+              message: `Pardna Alert: ${notificationMessage}`
+            });
+          }
+          
           remindersSent++;
         }
       } 
@@ -67,16 +80,28 @@ export class ReminderService {
             (payment.dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
           );
           
+          const notificationMessage = `Your payment of $${payment.amount} for ${group.name} is due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}.`;
+          
           await storage.createNotification({
             userId: member.userId,
             groupId: payment.groupId,
             type: 'payment_reminder',
             title: 'Payment Due Soon',
-            message: `Your payment of $${payment.amount} for ${group.name} is due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}.`,
+            message: notificationMessage,
             actionUrl: `/group/${payment.groupId}`,
             metadata: { paymentId: payment.id },
             isRead: false,
           });
+          
+          // Send SMS if enabled and phone number available
+          const user = await storage.getUserById(member.userId);
+          if (user?.smsNotificationsEnabled && user?.phone) {
+            await sendSMS({
+              to: user.phone,
+              message: `Pardna Reminder: ${notificationMessage}`
+            });
+          }
+          
           remindersSent++;
         }
       }

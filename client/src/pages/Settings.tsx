@@ -5,14 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/useAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { User, Mail, Save, Shield } from "lucide-react";
+import { User, Mail, Save, Shield, Bell } from "lucide-react";
 import type { User as UserType } from "@shared/schema";
 import MemberVerification from "@/components/MemberVerification";
+import { SMSPreferences } from "@/components/SMSPreferences";
 import { useLocation } from "wouter";
 
 export default function Settings() {
@@ -104,178 +106,228 @@ export default function Settings() {
             </p>
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="h-5 w-5" />
-                Profile Information
-              </CardTitle>
-              <CardDescription>
-                Update your personal information and profile details
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="firstName">First Name</Label>
-                  <Input
-                    id="firstName"
-                    value={formData.firstName}
-                    onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                    disabled={!isEditing}
-                    data-testid="input-first-name"
-                  />
-                </div>
+          <Tabs defaultValue="profile" className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="profile" data-testid="tab-profile">
+                <User className="h-4 w-4 mr-2" />
+                Profile
+              </TabsTrigger>
+              <TabsTrigger value="notifications" data-testid="tab-notifications">
+                <Bell className="h-4 w-4 mr-2" />
+                Notifications
+              </TabsTrigger>
+              <TabsTrigger value="security" data-testid="tab-security">
+                <Shield className="h-4 w-4 mr-2" />
+                Security
+              </TabsTrigger>
+            </TabsList>
 
-                <div className="space-y-2">
-                  <Label htmlFor="lastName">Last Name</Label>
-                  <Input
-                    id="lastName"
-                    value={formData.lastName}
-                    onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                    disabled={!isEditing}
-                    data-testid="input-last-name"
-                  />
-                </div>
+            <TabsContent value="profile" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <User className="h-5 w-5" />
+                    Profile Information
+                  </CardTitle>
+                  <CardDescription>
+                    Update your personal information that appears across the platform
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid gap-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="firstName">First Name</Label>
+                        <Input
+                          id="firstName"
+                          value={isEditing ? formData.firstName : profile?.firstName || ""}
+                          onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                          disabled={!isEditing}
+                          placeholder="Enter your first name"
+                          data-testid="input-first-name"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="lastName">Last Name</Label>
+                        <Input
+                          id="lastName"
+                          value={isEditing ? formData.lastName : profile?.lastName || ""}
+                          onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                          disabled={!isEditing}
+                          placeholder="Enter your last name"
+                          data-testid="input-last-name"
+                        />
+                      </div>
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="flex items-center gap-2">
-                    <Mail className="h-4 w-4" />
-                    Email Address
-                  </Label>
-                  <Input
-                    id="email"
-                    value={formData.email}
-                    disabled
-                    className="bg-muted"
-                    data-testid="input-email"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Email cannot be changed as it's linked to your authentication account
-                  </p>
-                </div>
-              </div>
+                    <div>
+                      <Label htmlFor="email">Email Address</Label>
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-4 w-4 text-muted-foreground" />
+                        <Input
+                          id="email"
+                          type="email"
+                          value={profile?.email || ""}
+                          disabled
+                          className="flex-1"
+                          data-testid="input-email"
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Email cannot be changed as it's linked to your authentication
+                      </p>
+                    </div>
+                  </div>
 
-              <Separator />
+                  <Separator />
 
-              <div className="flex gap-2 justify-end">
-                {!isEditing ? (
-                  <Button
-                    onClick={() => setIsEditing(true)}
-                    data-testid="button-edit-profile"
-                  >
-                    Edit Profile
-                  </Button>
-                ) : (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={handleCancel}
-                      disabled={updateProfileMutation.isPending}
-                      data-testid="button-cancel"
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      onClick={handleSave}
-                      disabled={updateProfileMutation.isPending}
-                      className="gap-2"
-                      data-testid="button-save"
-                    >
-                      <Save className="h-4 w-4" />
-                      {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                  <div className="flex gap-2 justify-end">
+                    {!isEditing ? (
+                      <Button
+                        onClick={() => {
+                          setFormData({
+                            firstName: profile?.firstName || "",
+                            lastName: profile?.lastName || "",
+                            email: profile?.email || "",
+                          });
+                          setIsEditing(true);
+                        }}
+                        variant="outline"
+                        data-testid="button-edit"
+                      >
+                        Edit Profile
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          onClick={handleCancel}
+                          variant="outline"
+                          data-testid="button-cancel"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={handleSave}
+                          disabled={updateProfileMutation.isPending}
+                          className="gap-2"
+                          data-testid="button-save"
+                        >
+                          <Save className="h-4 w-4" />
+                          {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Account Information</CardTitle>
-              <CardDescription>
-                Your account details and authentication information
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex justify-between py-2">
-                <span className="text-sm text-muted-foreground">User ID:</span>
-                <span className="text-sm font-mono" data-testid="text-user-id">{profile?.id}</span>
-              </div>
-              <div className="flex justify-between py-2">
-                <span className="text-sm text-muted-foreground">Account Created:</span>
-                <span className="text-sm" data-testid="text-created-at">
-                  {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "N/A"}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Account Information</CardTitle>
+                  <CardDescription>
+                    Your account details and authentication information
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="flex justify-between py-2">
+                    <span className="text-sm text-muted-foreground">User ID:</span>
+                    <span className="text-sm font-mono" data-testid="text-user-id">{profile?.id}</span>
+                  </div>
+                  <div className="flex justify-between py-2">
+                    <span className="text-sm text-muted-foreground">Account Created:</span>
+                    <span className="text-sm" data-testid="text-created-at">
+                      {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "N/A"}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Shield className="h-5 w-5" />
-                Trust & Verification
-              </CardTitle>
-              <CardDescription>
-                Manage your identity verification and trust features
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="border rounded-lg p-4 bg-muted/30">
-                <p className="text-sm mb-3">
-                  Build trust within the pardna community by verifying your identity and viewing your trust metrics.
-                </p>
-                <Button 
-                  variant="outline" 
-                  onClick={() => setLocation("/profile")}
-                  className="w-full sm:w-auto gap-2"
-                  data-testid="button-view-trust-profile"
-                >
-                  <Shield className="h-4 w-4" />
-                  View Full Trust Profile
-                </Button>
-              </div>
+            <TabsContent value="notifications" className="space-y-6">
+              <SMSPreferences />
               
-              <Separator />
-              
-              {user && (
-                <MemberVerification userId={user.id} isOwnProfile={true} />
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-destructive">Danger Zone</CardTitle>
-              <CardDescription>
-                Irreversible and destructive actions
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between p-4 border border-destructive/50 rounded-lg">
-                <div>
-                  <p className="font-medium">Delete Account</p>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Email Notifications</CardTitle>
+                  <CardDescription>
+                    Manage your email notification preferences
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    Permanently delete your account and all associated data
+                    Email notifications are currently enabled for critical events. More granular controls coming soon.
                   </p>
-                </div>
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    toast({
-                      title: "Not Implemented",
-                      description: "Account deletion is not yet available. Please contact support.",
-                    });
-                  }}
-                  data-testid="button-delete-account"
-                >
-                  Delete Account
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="security" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Shield className="h-5 w-5" />
+                    Trust & Verification
+                  </CardTitle>
+                  <CardDescription>
+                    Manage your identity verification and trust features
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="border rounded-lg p-4 bg-muted/30">
+                    <p className="text-sm mb-3">
+                      Build trust within the pardna community by verifying your identity and viewing your trust metrics.
+                    </p>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setLocation("/profile")}
+                      className="w-full sm:w-auto gap-2"
+                      data-testid="button-view-trust-profile"
+                    >
+                      <Shield className="h-4 w-4" />
+                      View Full Trust Profile
+                    </Button>
+                  </div>
+                  
+                  <Separator />
+                  
+                  {user && (
+                    <MemberVerification userId={user.id} isOwnProfile={true} />
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-destructive">Danger Zone</CardTitle>
+                  <CardDescription>
+                    Irreversible and destructive actions
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-center justify-between p-4 border border-destructive/50 rounded-lg">
+                    <div>
+                      <p className="font-medium">Delete Account</p>
+                      <p className="text-sm text-muted-foreground">
+                        Permanently delete your account and all associated data
+                      </p>
+                    </div>
+                    <Button
+                      variant="destructive"
+                      onClick={() => {
+                        toast({
+                          title: "Not Implemented",
+                          description: "Account deletion is not yet available. Please contact support.",
+                        });
+                      }}
+                      data-testid="button-delete-account"
+                    >
+                      Delete Account
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         </div>
       </div>
     </div>

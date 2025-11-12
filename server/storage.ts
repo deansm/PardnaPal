@@ -187,6 +187,11 @@ export class DatabaseStorage implements IStorage {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
   }
+  
+  async getUserById(id: string): Promise<User | null> {
+    const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return user || null;
+  }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
     const [user] = await db
@@ -201,6 +206,17 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
+  }
+  
+  async updateUserPhone(id: string, phone: string, smsEnabled: boolean): Promise<void> {
+    await db
+      .update(users)
+      .set({ 
+        phone,
+        smsNotificationsEnabled: smsEnabled,
+        updatedAt: new Date()
+      })
+      .where(eq(users.id, id));
   }
 
   // Group operations

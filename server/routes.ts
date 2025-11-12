@@ -1483,6 +1483,118 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Video calling endpoints
+  app.post('/api/video/room', isAuthenticated, async (req: any, res) => {
+    try {
+      const { groupId, meetingId } = req.body;
+      const userId = req.user.claims.sub;
+      
+      // Verify user is group member
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "Only group members can create video rooms" });
+      }
+      
+      const { createVideoRoom } = await import('./twilio');
+      const roomName = `pardna-${groupId}-${meetingId}-${Date.now()}`;
+      
+      const room = await createVideoRoom({
+        uniqueName: roomName,
+        type: 'group',
+        maxParticipants: 50
+      });
+      
+      res.json(room);
+    } catch (error) {
+      console.error("Error creating video room:", error);
+      res.status(500).json({ message: "Failed to create video room" });
+    }
+  });
+  
+  app.post('/api/video/token', isAuthenticated, async (req: any, res) => {
+    try {
+      const { roomName, groupId } = req.body;
+      const userId = req.user.claims.sub;
+      const user = req.user.claims;
+      
+      // Verify user is member of the group if groupId provided
+      if (groupId) {
+        const isMember = await storage.isUserGroupMember(groupId, userId);
+        if (!isMember) {
+          return res.status(403).json({ message: "Only group members can join video calls" });
+        }
+      }
+      
+      const identity = `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email || user.sub;
+      
+      const { generateVideoToken } = await import('./twilio');
+      const token = await generateVideoToken(identity, roomName);
+      
+      res.json({ token, identity });
+    } catch (error) {
+      console.error("Error generating video token:", error);
+      res.status(500).json({ message: "Failed to generate video token" });
+    }
+  });
+  
+  app.post('/api/video/status', async (req: any, res) => {
+    // Webhook for Twilio video room status updates
+    const { RoomName, RoomStatus, RoomSid, Timestamp } = req.body;
+    console.log(`Video room ${RoomName} status: ${RoomStatus} at ${Timestamp}`);
+    res.sendStatus(200);
+  });
+  
+  // User phone and SMS preferences endpoints
+  app.get('/api/user/sms-preferences', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUserById(userId);
+      
+      res.json({
+        phone: user?.phone || null,
+        smsNotificationsEnabled: user?.smsNotificationsEnabled || false
+      });
+    } catch (error) {
+      console.error("Error fetching SMS preferences:", error);
+      res.status(500).json({ message: "Failed to fetch SMS preferences" });
+    }
+  });
+  
+  app.post('/api/user/sms-preferences', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { phone, smsNotificationsEnabled } = req.body;
+      
+      if (!phone || !/^\+?[1-9]\d{1,14}$/.test(phone)) {
+        return res.status(400).json({ message: "Invalid phone number format" });
+      }
+      
+      await storage.updateUserPhone(userId, phone, smsNotificationsEnabled);
+      
+      res.json({ message: "SMS preferences updated successfully" });
+    } catch (error) {
+      console.error("Error updating SMS preferences:", error);
+      res.status(500).json({ message: "Failed to update SMS preferences" });
+    }
+  });
+  
+  // Reminder check endpoint (can be called by cron job)
+  app.post('/api/reminders/check', isAuthenticated, async (req: any, res) => {
+    try {
+      const { reminderService } = await import('./reminders');
+      const result = await reminderService.runAllReminderChecks();
+      
+      res.json({
+        message: "Reminder check completed",
+        paymentReminders: result.paymentReminders,
+        payoutReminders: result.payoutReminders
+      });
+    } catch (error) {
+      console.error("Error running reminder checks:", error);
+      res.status(500).json({ message: "Failed to run reminder checks" });
+    }
+  });
+
   const httpServer = createServer(app);
   
   // Setup WebSocket server for real-time messaging
