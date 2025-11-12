@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -16,9 +16,40 @@ import Notifications from "@/pages/Notifications";
 import Calculator from "@/pages/Calculator";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/hooks/useAuth";
+import { useEffect } from "react";
+
+function ProtectedRoute({ component: Component, ...rest }: any) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      setLocation('/');
+    }
+  }, [isAuthenticated, isLoading, setLocation]);
+
+  if (isLoading) {
+    return null;
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  return <Component {...rest} />;
+}
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('logged_out') === 'true') {
+      queryClient.clear();
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   return (
     <Switch>
@@ -26,19 +57,35 @@ function Router() {
       {isLoading || !isAuthenticated ? (
         <Route path="/" component={LandingPage} />
       ) : (
-        <>
-          <Route path="/" component={Dashboard} />
-          <Route path="/dashboard" component={Dashboard} />
-          <Route path="/groups" component={Groups} />
-          <Route path="/activity" component={Activity} />
-          <Route path="/group/:id" component={GroupDetails} />
-          <Route path="/create-group" component={CreateGroup} />
-          <Route path="/profile" component={Profile} />
-          <Route path="/invitations" component={Invitations} />
-          <Route path="/settings" component={Settings} />
-          <Route path="/notifications" component={Notifications} />
-        </>
+        <Route path="/" component={Dashboard} />
       )}
+      <Route path="/dashboard">
+        {() => <ProtectedRoute component={Dashboard} />}
+      </Route>
+      <Route path="/groups">
+        {() => <ProtectedRoute component={Groups} />}
+      </Route>
+      <Route path="/activity">
+        {() => <ProtectedRoute component={Activity} />}
+      </Route>
+      <Route path="/group/:id">
+        {(params) => <ProtectedRoute component={GroupDetails} params={params} />}
+      </Route>
+      <Route path="/create-group">
+        {() => <ProtectedRoute component={CreateGroup} />}
+      </Route>
+      <Route path="/profile">
+        {() => <ProtectedRoute component={Profile} />}
+      </Route>
+      <Route path="/invitations">
+        {() => <ProtectedRoute component={Invitations} />}
+      </Route>
+      <Route path="/settings">
+        {() => <ProtectedRoute component={Settings} />}
+      </Route>
+      <Route path="/notifications">
+        {() => <ProtectedRoute component={Notifications} />}
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
