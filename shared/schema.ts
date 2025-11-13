@@ -40,6 +40,15 @@ export const users = pgTable("users", {
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
   twoFactorBackupCodes: text("two_factor_backup_codes").array(), // Encrypted backup codes
   twoFactorVerifiedAt: timestamp("two_factor_verified_at"),
+  // Age verification and legal compliance
+  dateOfBirth: timestamp("date_of_birth"),
+  ageVerified: boolean("age_verified").default(false),
+  ageVerifiedAt: timestamp("age_verified_at"),
+  termsAcceptedAt: timestamp("terms_accepted_at"),
+  termsVersion: varchar("terms_version", { length: 20 }), // e.g., "1.0.0"
+  privacyAcceptedAt: timestamp("privacy_accepted_at"),
+  privacyVersion: varchar("privacy_version", { length: 20 }), // e.g., "1.0.0"
+  complianceComplete: boolean("compliance_complete").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -721,3 +730,31 @@ export const insertConsentHistorySchema = createInsertSchema(consentHistory).omi
 
 export type InsertConsentHistory = z.infer<typeof insertConsentHistorySchema>;
 export type ConsentHistory = typeof consentHistory.$inferSelect;
+
+// AML (Anti-Money Laundering) reviews for high-value groups
+export const amlReviews = pgTable("aml_reviews", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull().references(() => groups.id),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(), // handAmount * totalMembers
+  status: varchar("status", { length: 20 }).notNull().default('pending'), // pending, approved, rejected, expired
+  triggerReason: varchar("trigger_reason").notNull(), // 'high_value', 'cross_border', 'flagged_user'
+  requiresIdVerification: boolean("requires_id_verification").default(true),
+  requiresProofOfFunds: boolean("requires_proof_of_funds").default(false),
+  reviewNotes: text("review_notes"),
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at"), // Review expires if not completed
+}, (table) => [
+  index("aml_reviews_group_idx").on(table.groupId),
+  index("aml_reviews_status_idx").on(table.status),
+  index("aml_reviews_created_idx").on(table.createdAt),
+]);
+
+export const insertAmlReviewSchema = createInsertSchema(amlReviews).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAmlReview = z.infer<typeof insertAmlReviewSchema>;
+export type AmlReview = typeof amlReviews.$inferSelect;

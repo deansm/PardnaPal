@@ -7,6 +7,7 @@ import { calculateTrustScore, updateMemberMetrics, getTrustScoreBreakdown } from
 import { twoFactorService } from "./twoFactorService";
 import { dataPrivacyService } from "./dataPrivacyService";
 import { consentService } from "./consentService";
+import { complianceService } from "./complianceService";
 import { 
   insertGroupSchema, 
   insertGroupMemberSchema, 
@@ -1806,6 +1807,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Initialize default consent purposes on startup
   consentService.initializeDefaultPurposes().catch(console.error);
+
+  // Compliance endpoints
+  app.get('/api/compliance/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const status = await complianceService.checkComplianceStatus(userId);
+      res.json(status);
+    } catch (error) {
+      console.error("Error checking compliance status:", error);
+      res.status(500).json({ message: "Failed to check compliance status" });
+    }
+  });
+
+  app.post('/api/compliance/verify-age', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { dateOfBirth } = req.body;
+      
+      if (!dateOfBirth) {
+        return res.status(400).json({ message: "Date of birth is required" });
+      }
+      
+      const result = await complianceService.verifyAge(userId, new Date(dateOfBirth));
+      
+      if (!result.success) {
+        return res.status(400).json({ success: false, error: result.error });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error verifying age:", error);
+      res.status(500).json({ message: "Failed to verify age" });
+    }
+  });
+
+  app.post('/api/compliance/accept-terms', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const ipAddress = req.ip || req.headers['x-forwarded-for'];
+      const userAgent = req.headers['user-agent'];
+      
+      await complianceService.acceptTermsOfService(userId, ipAddress, userAgent);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error accepting terms:", error);
+      res.status(500).json({ message: "Failed to accept terms" });
+    }
+  });
+
+  app.post('/api/compliance/accept-privacy', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const ipAddress = req.ip || req.headers['x-forwarded-for'];
+      const userAgent = req.headers['user-agent'];
+      
+      await complianceService.acceptPrivacyPolicy(userId, ipAddress, userAgent);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error accepting privacy policy:", error);
+      res.status(500).json({ message: "Failed to accept privacy policy" });
+    }
+  });
+
+  app.get('/api/groups/:id/aml-status', isAuthenticated, async (req: any, res) => {
+    try {
+      const groupId = parseInt(req.params.id);
+      const status = await complianceService.getGroupAmlStatus(groupId);
+      res.json(status);
+    } catch (error) {
+      console.error("Error fetching AML status:", error);
+      res.status(500).json({ message: "Failed to fetch AML status" });
+    }
+  });
 
   // GDPR/CCPA Data Privacy endpoints
   app.get('/api/user/data-export', isAuthenticated, async (req: any, res) => {

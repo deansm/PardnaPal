@@ -1,8 +1,10 @@
+import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import DashboardStats from "@/components/DashboardStats";
 import GroupCard from "@/components/GroupCard";
 import PaymentTimeline from "@/components/PaymentTimeline";
 import NextPayoutWidget from "@/components/NextPayoutWidget";
+import ComplianceOnboarding from "@/components/ComplianceOnboarding";
 import { JamaicanPattern, JamaicanCircle } from "@/components/JamaicanPattern";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
@@ -13,6 +15,18 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
+  const [showCompliance, setShowCompliance] = useState(false);
+  
+  // Check compliance status
+  const { data: complianceStatus } = useQuery({
+    queryKey: ["/api/compliance/status"],
+  });
+  
+  useEffect(() => {
+    if (complianceStatus && !complianceStatus.isCompliant) {
+      setShowCompliance(true);
+    }
+  }, [complianceStatus]);
 
   const { data: groups = [], isLoading: groupsLoading } = useQuery<Group[]>({
     queryKey: ["/api/my-groups"],
@@ -33,6 +47,11 @@ export default function Dashboard() {
     if (hour < 17) return "Good afternoon";
     return "Good evening";
   };
+
+  // Show compliance onboarding if needed
+  if (showCompliance) {
+    return <ComplianceOnboarding onComplete={() => setShowCompliance(false)} />;
+  }
 
   return (
     <div className="min-h-screen bg-background relative">
