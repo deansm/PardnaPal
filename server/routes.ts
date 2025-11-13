@@ -102,7 +102,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if AML review is required for this group
       const amlCheck = await complianceService.checkAmlRequirement(
         group.id,
-        group.handAmount,
+        parseFloat(group.handAmount),
         group.totalMembers
       );
       
@@ -110,7 +110,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`AML review triggered for group ${group.id}: ${amlCheck.triggerReason}, total amount: $${amlCheck.totalAmount}`);
         await complianceService.createAmlReview(
           group.id,
-          group.handAmount,
+          parseFloat(group.handAmount),
           group.totalMembers,
           amlCheck.triggerReason!
         );
@@ -563,7 +563,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       // Add user as group member
-      await storage.createGroupMember({
+      const newMember = await storage.createGroupMember({
         groupId: invitation.groupId,
         userId: userId,
         name: invitation.invitedName,
@@ -572,6 +572,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
         position: invitation.position!,
         status: 'active',
       });
+      
+      // Now check if group is full after member was successfully added
+      const group = await storage.getGroup(invitation.groupId);
+      const allMembers = await storage.getGroupMembers(invitation.groupId);
+      
+      console.log(`[Group Full Check] Group: ${group?.name} (ID: ${group?.id}) - Members: ${allMembers.length}/${group?.totalMembers}`);
+      
+      if (group && allMembers.length === group.totalMembers) {
+        // Group is now full! Notify all members
+        console.log(`[Group Full] Group ${group.name} (ID: ${group.id}) is now FULL with ${allMembers.length} members. Triggering notifications and payment creation.`);
+        
+        try {
+          // Create notifications for all members
+          const notificationPromises = allMembers.map(async (member) => {
+            if (!member.userId) {
+              console.warn(`[Warning] Member ${member.name} (ID: ${member.id}) has no userId - cannot create notification`);
+              return null;
+            }
+            
+            try {
+              console.log(`[Notification] Creating for member: ${member.name} (userId: ${member.userId})`);
+              return await storage.createNotification({
+                userId: member.userId,
+                groupId: group.id,
+                type: 'group_full',
+                title: 'Group is Full - First Cycle Starting!',
+                message: `Great news! Your pardna group "${group.name}" now has all ${group.totalMembers} members. The first contribution cycle will begin on ${new Date(group.startDate).toLocaleDateString()}. Your first payment of $${group.handAmount} will be due then.`,
+                actionUrl: `/group/${group.id}`,
+                isRead: false,
+              });
+            } catch (error) {
+              console.error(`[Error] Failed to create notification for member ${member.name}:`, error);
+              return null;
+            }
+          });
+          
+          const notificationResults = await Promise.allSettled(notificationPromises);
+          const successfulNotifications = notificationResults.filter(r => r.status === 'fulfilled' && r.value).length;
+          console.log(`[Notifications Complete] Created ${successfulNotifications} of ${allMembers.length} notifications`);
+          
+          // Create initial payment records for the first cycle
+          const firstPaymentDate = new Date(group.startDate);
+          const handAmountNumber = parseFloat(group.handAmount);
+          
+          console.log(`[Payments] Creating payment records - Due date: ${firstPaymentDate.toISOString()}, Amount: $${handAmountNumber}`);
+          
+          const paymentPromises = allMembers.map(async (member) => {
+            try {
+              console.log(`[Payment] Creating for member: ${member.name} (memberId: ${member.id})`);
+              return await storage.createPayment({
+                groupId: group.id,
+                memberId: member.id,
+                amount: handAmountNumber.toString(), // Convert back to string for decimal column
+                dueDate: firstPaymentDate,
+                status: 'pending',
+              });
+            } catch (error) {
+              console.error(`[Error] Failed to create payment for member ${member.name}:`, error);
+              return null;
+            }
+          });
+          
+          const paymentResults = await Promise.allSettled(paymentPromises);
+          const successfulPayments = paymentResults.filter(r => r.status === 'fulfilled' && r.value).length;
+          console.log(`[Payments Complete] Created ${successfulPayments} of ${allMembers.length} payment records for group ${group.name}`);
+          
+        } catch (error) {
+          console.error(`[Critical Error] Failed to process group full actions for group ${group.id}:`, error);
+          // Don't throw - invitation was accepted successfully, these are secondary actions
+        }
+      } else {
+        console.log(`[Group Status] Not yet full - Current: ${allMembers.length}, Required: ${group?.totalMembers}`);
+      }
       
       res.json(updatedInvitation);
     } catch (error) {

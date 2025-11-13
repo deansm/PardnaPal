@@ -1,0 +1,143 @@
+{
+  "reportId": "8690e1ff-49b7-4fd1-9f18-99525f703cf7",
+  "timestamp": "2025-11-13T12:51:44.737Z",
+  "metrics": [
+    {
+      "name": "2FA Adoption Rate",
+      "description": "Percentage of users with two-factor authentication enabled",
+      "status": "fail",
+      "value": "0.0%",
+      "recommendation": "Encourage users to enable two-factor authentication"
+    },
+    {
+      "name": "Recent Login Activity",
+      "description": "Number of login attempts in last 24 hours",
+      "status": "pass",
+      "value": 0
+    },
+    {
+      "name": "Failed Login Attempts",
+      "description": "Failed login attempts in last 24 hours",
+      "status": "pass",
+      "value": 0
+    },
+    {
+      "name": "Encryption Master Key",
+      "description": "Master encryption key configuration",
+      "status": "pass",
+      "value": "Configured"
+    },
+    {
+      "name": "Encryption Key Age",
+      "description": "Days since last key rotation",
+      "status": "pass",
+      "value": "0 days"
+    },
+    {
+      "name": "Document Encryption",
+      "description": "Secure document storage status",
+      "status": "warning",
+      "value": "Not implemented",
+      "recommendation": "Secure document storage implementation pending - requires redesign of encryption service"
+    },
+    {
+      "name": "Orphaned Memberships",
+      "description": "Group memberships without valid groups",
+      "status": "pass",
+      "value": "0"
+    },
+    {
+      "name": "Excessive Group Memberships",
+      "description": "Users in more than 10 groups",
+      "status": "pass",
+      "value": "1"
+    },
+    {
+      "name": "Audit Log Integrity",
+      "description": "Hash chain validation for recent audit logs",
+      "status": "fail",
+      "value": "44 violations detected",
+      "recommendation": "CRITICAL: Audit log tampering detected"
+    },
+    {
+      "name": "Audit Log Coverage",
+      "description": "Total audit log entries",
+      "status": "pass",
+      "value": 70
+    }
+  ],
+  "compliance": [
+    {
+      "category": "GDPR",
+      "requirement": "Consent Management System",
+      "status": "compliant",
+      "evidence": "5 consent purposes defined"
+    },
+    {
+      "category": "GDPR/CCPA",
+      "requirement": "Right to Data Portability",
+      "status": "compliant",
+      "evidence": "Data export functionality available via DataPrivacyService"
+    },
+    {
+      "category": "GDPR/CCPA",
+      "requirement": "Right to Erasure",
+      "status": "compliant",
+      "evidence": "User deletion functionality available, 0 deletions processed"
+    },
+    {
+      "category": "GDPR",
+      "requirement": "Privacy Policy Consent",
+      "status": "non-compliant",
+      "evidence": "9.8% of users have recorded consents",
+      "action": "Ensure all users have provided necessary consents"
+    },
+    {
+      "category": "Data Retention",
+      "requirement": "Audit Log Retention Policy",
+      "status": "compliant",
+      "evidence": "0 audit logs older than 365 days"
+    },
+    {
+      "category": "Data Retention",
+      "requirement": "Inactive User Data Management",
+      "status": "partial",
+      "evidence": "61 users inactive for 180+ days",
+      "action": "Review and clean up inactive user accounts"
+    },
+    {
+      "category": "Consent Management",
+      "requirement": "Required Consent: Essential Services",
+      "status": "non-compliant",
+      "evidence": "0.0% compliance rate",
+      "action": "Ensure all users consent to Essential Services"
+    },
+    {
+      "category": "Consent Management",
+      "requirement": "Consent History Tracking",
+      "status": "compliant",
+      "evidence": "6 consent history records"
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "type": "Users Without 2FA",
+      "severity": "medium",
+      "description": "61 users have not enabled two-factor authentication",
+      "recommendation": "Encourage or require users to enable 2FA for enhanced security"
+    },
+    {
+      "type": "Unaudited Payments",
+      "severity": "high",
+      "description": "3 payments without audit trail",
+      "recommendation": "Ensure all financial transactions are audited"
+    }
+  ],
+  "summary": {
+    "totalChecks": 10,
+    "passed": 7,
+    "warnings": 1,
+    "failures": 2,
+    "complianceScore": 63
+  }
+}
