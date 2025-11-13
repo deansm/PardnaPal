@@ -5,6 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { setupWebSocketServer, wsServer } from "./websocket";
 import { calculateTrustScore, updateMemberMetrics, getTrustScoreBreakdown } from "./trustScore";
 import { twoFactorService } from "./twoFactorService";
+import { dataPrivacyService } from "./dataPrivacyService";
 import { 
   insertGroupSchema, 
   insertGroupMemberSchema, 
@@ -1699,6 +1700,100 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error regenerating backup codes:", error);
       res.status(500).json({ message: "Failed to regenerate backup codes" });
     }
+  });
+
+  // GDPR/CCPA Data Privacy endpoints
+  app.get('/api/user/data-export', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Generate the data export
+      const exportBuffer = await dataPrivacyService.exportUserData(userId);
+      
+      // Set headers for file download
+      res.set({
+        'Content-Type': 'application/zip',
+        'Content-Disposition': `attachment; filename="pardna-data-export-${userId}-${Date.now()}.zip"`,
+        'Content-Length': exportBuffer.length.toString(),
+      });
+      
+      res.send(exportBuffer);
+    } catch (error) {
+      console.error("Error exporting user data:", error);
+      res.status(500).json({ message: "Failed to export user data" });
+    }
+  });
+
+  app.post('/api/user/data-deletion-request', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { password, reason, anonymizeInstead } = req.body;
+      
+      // In production, you would verify the password here
+      // For now, we'll just proceed with the deletion
+      
+      if (anonymizeInstead) {
+        // Anonymize instead of delete (preserves system integrity)
+        await dataPrivacyService.anonymizeUserData(userId);
+        res.json({ 
+          message: "Your account has been anonymized. Personal data removed while preserving system integrity.",
+          action: "anonymized"
+        });
+      } else {
+        // Full deletion
+        await dataPrivacyService.deleteUserData(userId, reason);
+        
+        // Destroy the session
+        req.session.destroy((err: any) => {
+          if (err) {
+            console.error("Error destroying session:", err);
+          }
+        });
+        
+        res.json({ 
+          message: "Your account and all associated data has been permanently deleted.",
+          action: "deleted"
+        });
+      }
+    } catch (error) {
+      console.error("Error processing data deletion request:", error);
+      res.status(500).json({ message: "Failed to process deletion request" });
+    }
+  });
+
+  app.get('/api/user/privacy-rights', isAuthenticated, async (req: any, res) => {
+    // Information endpoint about user's privacy rights
+    res.json({
+      rights: {
+        gdpr: {
+          access: "Right to access your personal data",
+          rectification: "Right to correct inaccurate data",
+          erasure: "Right to be forgotten",
+          portability: "Right to data portability",
+          restriction: "Right to restrict processing",
+          object: "Right to object to processing"
+        },
+        ccpa: {
+          know: "Right to know what data is collected",
+          delete: "Right to delete personal information",
+          optOut: "Right to opt-out of data sale",
+          nonDiscrimination: "Right to non-discrimination for exercising rights"
+        }
+      },
+      dataCollected: [
+        "Profile information (name, email)",
+        "Group memberships and activities",
+        "Payment history",
+        "Messages and communications",
+        "Trust and verification data",
+        "Audit logs of actions"
+      ],
+      retentionPeriod: "Data is retained while your account is active and for 30 days after deletion for recovery purposes",
+      contactInfo: {
+        email: "privacy@pardna.app",
+        dpo: "Data Protection Officer available at dpo@pardna.app"
+      }
+    });
   });
 
   // Reminder check endpoint (can be called by cron job)

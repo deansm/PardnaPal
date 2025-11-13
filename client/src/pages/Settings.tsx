@@ -16,6 +16,7 @@ import type { User as UserType } from "@shared/schema";
 import MemberVerification from "@/components/MemberVerification";
 import { SMSPreferences } from "@/components/SMSPreferences";
 import { TwoFactorSettings } from "@/components/TwoFactorSettings";
+import { DataPrivacySettings } from "@/components/DataPrivacySettings";
 import { useLocation } from "wouter";
 
 export default function Settings() {
@@ -299,36 +300,7 @@ export default function Settings() {
 
               <TwoFactorSettings />
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-destructive">Danger Zone</CardTitle>
-                  <CardDescription>
-                    Irreversible and destructive actions
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center justify-between p-4 border border-destructive/50 rounded-lg">
-                    <div>
-                      <p className="font-medium">Delete Account</p>
-                      <p className="text-sm text-muted-foreground">
-                        Permanently delete your account and all associated data
-                      </p>
-                    </div>
-                    <Button
-                      variant="destructive"
-                      onClick={() => {
-                        toast({
-                          title: "Not Implemented",
-                          description: "Account deletion is not yet available. Please contact support.",
-                        });
-                      }}
-                      data-testid="button-delete-account"
-                    >
-                      Delete Account
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+              <DataPrivacySettings />
             </TabsContent>
           </Tabs>
         </div>
