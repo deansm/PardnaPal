@@ -1,8 +1,10 @@
 import { Button } from "@/components/ui/button";
 import { Shield, Users, TrendingUp, ArrowRight } from "lucide-react";
+import { useLocation } from "wouter";
 import heroImage from "@assets/generated_images/Community_trust_circle_hero_63472589.png";
 
 export default function Hero() {
+  const [, setLocation] = useLocation();
 
   return (
     <div className="relative overflow-hidden">
@@ -37,7 +39,7 @@ export default function Hero() {
                 size="lg"
                 variant="outline"
                 className="text-base"
-                onClick={() => console.log("Learn More clicked")}
+                onClick={() => setLocation("/calculator")}
                 data-testid="button-learn-more"
               >
                 Learn More
