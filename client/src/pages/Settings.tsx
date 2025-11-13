@@ -15,6 +15,7 @@ import { User, Mail, Save, Shield, Bell } from "lucide-react";
 import type { User as UserType } from "@shared/schema";
 import MemberVerification from "@/components/MemberVerification";
 import { SMSPreferences } from "@/components/SMSPreferences";
+import { TwoFactorSettings } from "@/components/TwoFactorSettings";
 import { useLocation } from "wouter";
 
 export default function Settings() {
@@ -295,6 +296,8 @@ export default function Settings() {
                   )}
                 </CardContent>
               </Card>
+
+              <TwoFactorSettings />
 
               <Card>
                 <CardHeader>

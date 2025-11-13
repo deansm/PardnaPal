@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { setupWebSocketServer, wsServer } from "./websocket";
 import { calculateTrustScore, updateMemberMetrics, getTrustScoreBreakdown } from "./trustScore";
+import { twoFactorService } from "./twoFactorService";
 import { 
   insertGroupSchema, 
   insertGroupMemberSchema, 
@@ -1578,6 +1579,128 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Two-Factor Authentication endpoints
+  app.get('/api/user/2fa/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const enabled = await twoFactorService.isEnabled(userId);
+      res.json({ enabled });
+    } catch (error) {
+      console.error("Error checking 2FA status:", error);
+      res.status(500).json({ message: "Failed to check 2FA status" });
+    }
+  });
+
+  app.post('/api/user/2fa/generate', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const userEmail = req.user.claims.email || req.user.claims.username;
+      
+      // Check if 2FA is already enabled
+      const enabled = await twoFactorService.isEnabled(userId);
+      if (enabled) {
+        return res.status(400).json({ message: "2FA is already enabled" });
+      }
+      
+      const { secret, qrCode, backupCodes } = await twoFactorService.generateSecret(userId, userEmail);
+      
+      res.json({
+        secret,
+        qrCode,
+        backupCodes,
+        message: "2FA secret generated. Please scan the QR code with your authenticator app and verify."
+      });
+    } catch (error) {
+      console.error("Error generating 2FA secret:", error);
+      res.status(500).json({ message: "Failed to generate 2FA secret" });
+    }
+  });
+
+  app.post('/api/user/2fa/verify-enable', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { token } = req.body;
+      
+      if (!token) {
+        return res.status(400).json({ message: "Verification code required" });
+      }
+      
+      const result = await twoFactorService.verifyAndEnable(userId, token);
+      
+      if (result.success) {
+        res.json({ message: result.message });
+      } else {
+        res.status(400).json({ message: result.message });
+      }
+    } catch (error) {
+      console.error("Error verifying 2FA:", error);
+      res.status(500).json({ message: "Failed to verify 2FA" });
+    }
+  });
+
+  app.post('/api/user/2fa/verify', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { token } = req.body;
+      
+      if (!token) {
+        return res.status(400).json({ message: "Verification code required" });
+      }
+      
+      const verified = await twoFactorService.verifyToken(userId, token);
+      
+      if (verified) {
+        res.json({ verified: true, message: "2FA verification successful" });
+      } else {
+        res.status(400).json({ verified: false, message: "Invalid verification code" });
+      }
+    } catch (error) {
+      console.error("Error verifying 2FA token:", error);
+      res.status(500).json({ message: "Failed to verify 2FA token" });
+    }
+  });
+
+  app.post('/api/user/2fa/disable', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { token } = req.body;
+      
+      // Verify current 2FA token before disabling
+      const verified = await twoFactorService.verifyToken(userId, token);
+      if (!verified) {
+        return res.status(400).json({ message: "Invalid verification code" });
+      }
+      
+      await twoFactorService.disable(userId);
+      res.json({ message: "2FA disabled successfully" });
+    } catch (error) {
+      console.error("Error disabling 2FA:", error);
+      res.status(500).json({ message: "Failed to disable 2FA" });
+    }
+  });
+
+  app.post('/api/user/2fa/backup-codes/regenerate', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { token } = req.body;
+      
+      // Verify current 2FA token before regenerating codes
+      const verified = await twoFactorService.verifyToken(userId, token);
+      if (!verified) {
+        return res.status(400).json({ message: "Invalid verification code" });
+      }
+      
+      const backupCodes = await twoFactorService.regenerateBackupCodes(userId);
+      res.json({ 
+        backupCodes,
+        message: "Backup codes regenerated successfully. Please save these codes securely." 
+      });
+    } catch (error) {
+      console.error("Error regenerating backup codes:", error);
+      res.status(500).json({ message: "Failed to regenerate backup codes" });
+    }
+  });
+
   // Reminder check endpoint (can be called by cron job)
   app.post('/api/reminders/check', isAuthenticated, async (req: any, res) => {
     try {

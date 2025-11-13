@@ -35,6 +35,11 @@ export const users = pgTable("users", {
   profileImageUrl: varchar("profile_image_url"),
   phone: varchar("phone", { length: 50 }),
   smsNotificationsEnabled: boolean("sms_notifications_enabled").default(false),
+  // Two-Factor Authentication fields
+  twoFactorSecret: text("two_factor_secret"), // Encrypted TOTP secret
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  twoFactorBackupCodes: text("two_factor_backup_codes").array(), // Encrypted backup codes
+  twoFactorVerifiedAt: timestamp("two_factor_verified_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
