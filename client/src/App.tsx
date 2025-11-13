@@ -14,6 +14,7 @@ import Invitations from "@/pages/Invitations";
 import Settings from "@/pages/Settings";
 import Notifications from "@/pages/Notifications";
 import Calculator from "@/pages/Calculator";
+import SubmitPayment from "@/pages/SubmitPayment";
 import TermsOfService from "@/pages/TermsOfService";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import NotFound from "@/pages/not-found";
@@ -89,6 +90,9 @@ function Router() {
       </Route>
       <Route path="/notifications">
         {() => <ProtectedRoute component={Notifications} />}
+      </Route>
+      <Route path="/submit-payment/:paymentId">
+        {(params) => <ProtectedRoute component={SubmitPayment} params={params} />}
       </Route>
       <Route component={NotFound} />
     </Switch>

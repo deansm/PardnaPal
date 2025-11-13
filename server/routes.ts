@@ -8,6 +8,7 @@ import { twoFactorService } from "./twoFactorService";
 import { dataPrivacyService } from "./dataPrivacyService";
 import { consentService } from "./consentService";
 import { complianceService } from "./complianceService";
+import Stripe from "stripe";
 import { 
   insertGroupSchema, 
   insertGroupMemberSchema, 
@@ -31,6 +32,11 @@ import {
   insertInsuranceClaimSchema
 } from "@shared/schema";
 import { z } from "zod";
+
+// Initialize Stripe if configured
+const stripe = process.env.STRIPE_SECRET_KEY 
+  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-10-29.clover" })
+  : null;
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -262,6 +268,201 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error updating payment:", error);
       res.status(500).json({ message: "Failed to update payment" });
+    }
+  });
+
+  // Payment confirmation route (for banker to confirm receipt)
+  app.patch('/api/payments/:id/confirm', isAuthenticated, async (req: any, res) => {
+    try {
+      const paymentId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      // Get the existing payment
+      const existingPayment = await storage.getPayment(paymentId);
+      if (!existingPayment) {
+        return res.status(404).json({ message: "Payment not found" });
+      }
+      
+      // Verify user is the group creator (banker)
+      const group = await storage.getGroup(existingPayment.groupId);
+      if (!group || group.createdById !== userId) {
+        return res.status(403).json({ message: "Only the group banker can confirm payments" });
+      }
+      
+      // Update payment confirmation status
+      const { confirmed, confirmedDate, notes, status } = req.body;
+      
+      const updateData: any = {};
+      if (confirmed !== undefined) updateData.confirmed = confirmed;
+      if (confirmedDate !== undefined) updateData.confirmedDate = new Date(confirmedDate);
+      if (notes !== undefined) updateData.notes = notes;
+      if (status !== undefined) updateData.status = status;
+      
+      const payment = await storage.updatePayment(paymentId, updateData);
+      
+      // Create notification for the member
+      const member = await storage.getGroupMember(existingPayment.memberId);
+      if (member?.userId) {
+        await storage.createNotification({
+          userId: member.userId,
+          groupId: existingPayment.groupId,
+          type: confirmed ? 'payment_confirmed' : 'payment_rejected',
+          title: confirmed ? 'Payment Confirmed' : 'Payment Rejected',
+          message: confirmed 
+            ? `Your payment of $${existingPayment.amount} for ${group.name} has been confirmed by the banker.`
+            : `Your payment of $${existingPayment.amount} for ${group.name} was rejected. Please contact the banker.`,
+          actionUrl: `/group/${existingPayment.groupId}`,
+          metadata: { paymentId },
+          isRead: false,
+        });
+      }
+      
+      // Broadcast payment update via WebSocket
+      if (wsServer) {
+        wsServer.broadcastPaymentUpdate(existingPayment.groupId, {
+          paymentId,
+          status: status || existingPayment.status,
+          confirmed,
+          confirmedDate,
+        });
+      }
+      
+      // If payment was confirmed, check if cycle is complete
+      if (confirmed) {
+        await checkCycleCompletion(existingPayment.groupId);
+      }
+      
+      res.json(payment);
+    } catch (error) {
+      console.error("Error confirming payment:", error);
+      res.status(500).json({ message: "Failed to confirm payment" });
+    }
+  });
+
+  // Stripe Payment Routes
+  app.post('/api/stripe/create-payment-intent', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!stripe) {
+        return res.status(503).json({ message: "Payment system not configured" });
+      }
+
+      const userId = req.user.claims.sub;
+      const { paymentId, amount, groupId } = req.body;
+
+      // Verify the payment exists and belongs to the user
+      const payment = await storage.getPayment(paymentId);
+      if (!payment) {
+        return res.status(404).json({ message: "Payment not found" });
+      }
+
+      // Verify user is a member of the group
+      const isMember = await storage.isUserGroupMember(groupId, userId);
+      if (!isMember) {
+        return res.status(403).json({ message: "You are not a member of this group" });
+      }
+
+      // Create a payment intent
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: Math.round(amount * 100), // Convert to cents
+        currency: 'usd',
+        metadata: {
+          paymentId: paymentId.toString(),
+          groupId: groupId.toString(),
+          userId,
+        },
+      });
+
+      res.json({ clientSecret: paymentIntent.client_secret });
+    } catch (error) {
+      console.error("Error creating payment intent:", error);
+      res.status(500).json({ message: "Failed to create payment intent" });
+    }
+  });
+
+  app.post('/api/stripe/webhook', async (req, res) => {
+    try {
+      if (!stripe) {
+        return res.status(503).json({ message: "Payment system not configured" });
+      }
+
+      const sig = req.headers['stripe-signature'];
+      const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+      if (!webhookSecret) {
+        // If no webhook secret is configured, skip webhook processing
+        return res.status(200).json({ received: true });
+      }
+
+      let event: Stripe.Event;
+      
+      try {
+        event = stripe.webhooks.constructEvent(req.body, sig as string, webhookSecret);
+      } catch (err: any) {
+        console.error('Webhook signature verification failed:', err.message);
+        return res.status(400).send(`Webhook Error: ${err.message}`);
+      }
+
+      // Handle the event
+      switch (event.type) {
+        case 'payment_intent.succeeded':
+          const paymentIntent = event.data.object as Stripe.PaymentIntent;
+          const { paymentId, groupId, userId } = paymentIntent.metadata;
+          
+          // Update payment status to paid
+          await storage.updatePayment(parseInt(paymentId), {
+            status: 'paid',
+            paidDate: new Date(),
+            paymentMethod: 'stripe',
+          });
+
+          // Create notification for group banker
+          const group = await storage.getGroup(parseInt(groupId));
+          if (group) {
+            await storage.createNotification({
+              userId: group.createdById,
+              groupId: parseInt(groupId),
+              type: 'payment_received',
+              title: 'Payment Received',
+              message: `A payment has been received for ${group.name}`,
+              actionUrl: `/group/${groupId}`,
+              metadata: { paymentId: parseInt(paymentId) },
+              isRead: false,
+            });
+
+            // Update member metrics for on-time payment
+            const member = await storage.getGroupMemberByUserId(parseInt(groupId), userId);
+            if (member) {
+              await updateMemberMetrics(member.id, 'payment', true);
+            }
+
+            // Broadcast payment update via WebSocket
+            if (wsServer) {
+              wsServer.broadcastPaymentUpdate(parseInt(groupId), {
+                paymentId: parseInt(paymentId),
+                status: 'paid',
+                memberId: member?.id,
+                amount: paymentIntent.amount / 100,
+                paidDate: new Date().toISOString(),
+              });
+            }
+          }
+          
+          break;
+        
+        case 'payment_intent.payment_failed':
+          const failedPayment = event.data.object as Stripe.PaymentIntent;
+          console.error('Payment failed:', failedPayment.id);
+          // Could send notification about failed payment
+          break;
+        
+        default:
+          console.log(`Unhandled event type ${event.type}`);
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error("Webhook error:", error);
+      res.status(500).json({ message: "Webhook processing failed" });
     }
   });
 

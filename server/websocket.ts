@@ -202,6 +202,57 @@ export class MessageWebSocketServer {
       }
     });
   }
+
+  // Broadcast a payment update to all clients in a group
+  broadcastPaymentUpdate(groupId: number, paymentData: any) {
+    const connections = this.groupConnections.get(groupId);
+    if (!connections) return;
+
+    const payload = JSON.stringify({
+      type: 'payment_update',
+      data: paymentData,
+    });
+
+    connections.forEach((ws) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(payload);
+      }
+    });
+  }
+
+  // Broadcast a payout notification to all clients in a group
+  broadcastPayoutNotification(groupId: number, payoutData: any) {
+    const connections = this.groupConnections.get(groupId);
+    if (!connections) return;
+
+    const payload = JSON.stringify({
+      type: 'payout_notification',
+      data: payoutData,
+    });
+
+    connections.forEach((ws) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(payload);
+      }
+    });
+  }
+
+  // Broadcast a cycle completion to all clients in a group
+  broadcastCycleComplete(groupId: number, cycleData: any) {
+    const connections = this.groupConnections.get(groupId);
+    if (!connections) return;
+
+    const payload = JSON.stringify({
+      type: 'cycle_complete',
+      data: cycleData,
+    });
+
+    connections.forEach((ws) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(payload);
+      }
+    });
+  }
 }
 
 export let wsServer: MessageWebSocketServer;

@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
-import { useRoute } from "wouter";
+import { useRoute, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import type { Group, GroupMember } from "@shared/schema";
+import type { Group, GroupMember, Payment } from "@shared/schema";
 import Navbar from "@/components/Navbar";
 import MemberCard from "@/components/MemberCard";
 import PayoutCalendar from "@/components/PayoutCalendar";
@@ -11,19 +11,27 @@ import GroupChat from "@/components/GroupChat";
 import VideoMeetings from "@/components/VideoMeetings";
 import ExportButton from "@/components/ExportButton";
 import InsuranceFund from "@/components/InsuranceFund";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import BankerPaymentConfirmation from "@/components/BankerPaymentConfirmation";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { DollarSign, Users, Calendar, Settings } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { DollarSign, Users, Calendar, Settings, CreditCard, AlertCircle } from "lucide-react";
 import { generatePayoutSchedule } from "@/lib/payoutSchedule";
 import { useAuth } from "@/hooks/useAuth";
+import { usePaymentUpdates } from "@/hooks/usePaymentUpdates";
+import { format } from "date-fns";
 
 export default function GroupDetails() {
   const [, params] = useRoute("/group/:id");
   const groupId = params?.id || "1";
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const { user } = useAuth();
+  const [, navigate] = useLocation();
+  
+  // Subscribe to real-time payment updates
+  usePaymentUpdates(groupId);
 
   const { data: group, isLoading: groupLoading } = useQuery<Group>({
     queryKey: ["/api/groups", groupId],
@@ -45,6 +53,18 @@ export default function GroupDetails() {
       if (!response.ok) throw new Error('Failed to fetch members');
       return response.json();
     },
+  });
+
+  const { data: payments = [], isLoading: paymentsLoading } = useQuery<Payment[]>({
+    queryKey: ["/api/groups", groupId, "payments"],
+    queryFn: async () => {
+      const response = await fetch(`/api/groups/${groupId}/payments`, {
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Failed to fetch payments');
+      return response.json();
+    },
+    enabled: !!group,
   });
 
   // Generate payout schedule from real data
@@ -252,8 +272,60 @@ export default function GroupDetails() {
             )}
           </TabsContent>
 
-          <TabsContent value="activity">
-            <PaymentTimeline payments={[]} />
+          <TabsContent value="activity" className="space-y-4">
+            {/* Banker payment confirmations */}
+            {user?.id === group.createdById && (
+              <BankerPaymentConfirmation
+                groupId={parseInt(groupId)}
+                groupName={group.name}
+                isCreator={true}
+                members={members}
+              />
+            )}
+            
+            {/* Display pending payments for current user */}
+            {payments.length > 0 && (
+              <div className="space-y-4">
+                {payments
+                  .filter(p => {
+                    const member = members.find(m => m.id === p.memberId);
+                    return member?.userId === user?.id && p.status === 'pending';
+                  })
+                  .map((payment) => (
+                    <Alert key={payment.id} className="bg-amber-500/10 border-amber-500/20">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                          <span className="font-semibold">Payment Due: </span>
+                          ${payment.amount} by {format(new Date(payment.dueDate), 'MMM dd, yyyy')}
+                        </div>
+                        <Button 
+                          size="sm"
+                          onClick={() => navigate(`/submit-payment/${payment.id}`)}
+                          data-testid={`button-pay-${payment.id}`}
+                        >
+                          <CreditCard className="mr-2 h-4 w-4" />
+                          Pay Now
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
+                  ))}
+              </div>
+            )}
+            
+            {/* Payment timeline for all payments */}
+            <PaymentTimeline 
+              payments={payments.map(p => {
+                const member = members.find(m => m.id === p.memberId);
+                return {
+                  id: p.id.toString(),
+                  memberName: member?.name || 'Unknown',
+                  amount: parseFloat(p.amount.toString()),
+                  status: p.status as 'paid' | 'pending' | 'late',
+                  date: new Date(p.dueDate),
+                };
+              })} 
+            />
           </TabsContent>
 
           <TabsContent value="meetings">

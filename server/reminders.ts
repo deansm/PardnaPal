@@ -9,13 +9,13 @@ export class ReminderService {
   async checkAndSendPaymentReminders(): Promise<number> {
     const now = new Date();
     const sevenDaysAgo = addDays(now, -7);
-    const twoDaysFromNow = addDays(now, 2);
+    const threeDaysFromNow = addDays(now, 3);
     let remindersSent = 0;
     
-    // Get all payments due from 7 days ago to 2 days from now (captures overdue + upcoming)
+    // Get all payments due from 7 days ago to 3 days from now (captures overdue + upcoming)
     const allPayments = await storage.getPaymentsDueBetween(
       startOfDay(sevenDaysAgo),
-      endOfDay(twoDaysFromNow)
+      endOfDay(threeDaysFromNow)
     );
     
     for (const payment of allPayments) {
@@ -63,7 +63,7 @@ export class ReminderService {
           remindersSent++;
         }
       } 
-      // Check if payment is due soon (within 2 days)
+      // Check if payment is due soon (within 3 days)
       else if (payment.status === 'pending') {
         const existingNotification = await storage.getNotificationsByUserId(member.userId, 50);
         const alreadyNotified = existingNotification.some(n => {
@@ -71,7 +71,7 @@ export class ReminderService {
           const metadata = n.metadata as PaymentReminderMetadata | null;
           return (
             metadata?.paymentId === payment.id &&
-            isAfter(new Date(n.createdAt), addDays(now, -2)) // Sent in last 48h
+            isAfter(new Date(n.createdAt), addDays(now, -3)) // Sent in last 72h
           );
         });
         
