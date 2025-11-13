@@ -577,3 +577,147 @@ export const insertInsuranceClaimSchema = createInsertSchema(insuranceClaims).om
 
 export type InsertInsuranceClaim = z.infer<typeof insertInsuranceClaimSchema>;
 export type InsuranceClaim = typeof insuranceClaims.$inferSelect;
+
+// Secure document storage metadata (actual files stored on filesystem)
+export const documents = pgTable("documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  documentType: varchar("document_type").notNull(), // 'government_id', 'proof_of_address', 'employment'
+  fileName: varchar("file_name").notNull(),
+  fileSize: integer("file_size").notNull(),
+  mimeType: varchar("mime_type").notNull(),
+  storagePath: varchar("storage_path").notNull(), // Encrypted file path on filesystem
+  // Key metadata for proper key rotation support
+  encryptionKeyId: integer("encryption_key_id").notNull().references(() => encryptionKeys.id),
+  encryptionKeyName: varchar("encryption_key_name").notNull(), // Store key name for retrieval
+  encryptionAlgorithm: varchar("encryption_algorithm").notNull().default('AES-256-GCM'),
+  encryptionIv: varchar("encryption_iv").notNull(), // Store IV separately for each file
+  checksum: varchar("checksum").notNull(), // SHA-256 hash for integrity verification
+  status: varchar("status").notNull().default("pending"), // pending, verified, rejected, expired
+  uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: varchar("verified_by").references(() => users.id),
+  rejectionReason: text("rejection_reason"),
+  expiresAt: timestamp("expires_at"),
+  metadata: jsonb("metadata").default({}),
+}, (table) => [
+  index("documents_user_idx").on(table.userId),
+  index("documents_status_idx").on(table.status),
+  index("documents_type_idx").on(table.documentType),
+  uniqueIndex("documents_storage_path_idx").on(table.storagePath),
+]);
+
+export const insertDocumentSchema = createInsertSchema(documents)
+  .omit({
+    id: true,
+    uploadedAt: true,
+    verifiedAt: true,
+    encryptionAlgorithm: true,
+  });
+
+export type InsertDocument = z.infer<typeof insertDocumentSchema>;
+export type Document = typeof documents.$inferSelect;
+
+// Enhanced document access logs for full audit trail
+export const documentAccessLogs = pgTable("document_access_logs", {
+  id: serial("id").primaryKey(),
+  documentId: varchar("document_id").notNull().references(() => documents.id, { onDelete: 'cascade' }),
+  accessedBy: varchar("accessed_by").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  action: varchar("action").notNull(), // 'upload', 'view', 'download', 'verify', 'reject', 'delete'
+  outcome: varchar("outcome").notNull(), // 'success', 'denied', 'failed'
+  reason: text("reason"), // Why the action was taken or denied
+  ipAddress: varchar("ip_address"),
+  userAgent: text("user_agent"),
+  accessedAt: timestamp("accessed_at").notNull().defaultNow(),
+}, (table) => [
+  index("document_access_user_idx").on(table.accessedBy),
+  // Composite index for efficient compliance queries
+  index("document_access_compliance_idx").on(table.documentId, table.accessedAt.desc()),
+]);
+
+export const insertDocumentAccessLogSchema = createInsertSchema(documentAccessLogs)
+  .omit({
+    id: true,
+    accessedAt: true,
+  });
+
+export type InsertDocumentAccessLog = z.infer<typeof insertDocumentAccessLogSchema>;
+export type DocumentAccessLog = typeof documentAccessLogs.$inferSelect;
+
+// Consent management for GDPR/CCPA compliance
+export const consentPurposes = pgTable("consent_purposes", {
+  id: serial("id").primaryKey(),
+  code: varchar("code").notNull().unique(), // 'marketing', 'analytics', 'functional', 'necessary'
+  name: varchar("name").notNull(),
+  description: text("description").notNull(),
+  category: varchar("category").notNull(), // 'necessary', 'functional', 'analytics', 'marketing'
+  isRequired: boolean("is_required").notNull().default(false), // Can't be opted out (e.g., essential cookies)
+  legalBasis: varchar("legal_basis").notNull(), // 'consent', 'legitimate_interest', 'contract'
+  dataRetentionDays: integer("data_retention_days"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("consent_purposes_code_idx").on(table.code),
+  index("consent_purposes_category_idx").on(table.category),
+]);
+
+export const insertConsentPurposeSchema = createInsertSchema(consentPurposes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertConsentPurpose = z.infer<typeof insertConsentPurposeSchema>;
+export type ConsentPurpose = typeof consentPurposes.$inferSelect;
+
+// User consent records
+export const userConsents = pgTable("user_consents", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  purposeId: integer("purpose_id").notNull().references(() => consentPurposes.id),
+  consentGiven: boolean("consent_given").notNull(),
+  consentMethod: varchar("consent_method").notNull(), // 'explicit', 'implicit', 'opt_out'
+  ipAddress: varchar("ip_address"),
+  userAgent: text("user_agent"),
+  consentedAt: timestamp("consented_at").defaultNow(),
+  withdrawnAt: timestamp("withdrawn_at"),
+  expiresAt: timestamp("expires_at"), // Some consents may expire
+}, (table) => [
+  index("user_consents_user_idx").on(table.userId),
+  index("user_consents_purpose_idx").on(table.purposeId),
+  // Unique constraint to ensure one active consent per user per purpose
+  uniqueIndex("user_consents_active_idx").on(table.userId, table.purposeId).where(sql`withdrawn_at IS NULL`),
+]);
+
+export const insertUserConsentSchema = createInsertSchema(userConsents).omit({
+  id: true,
+  consentedAt: true,
+});
+
+export type InsertUserConsent = z.infer<typeof insertUserConsentSchema>;
+export type UserConsent = typeof userConsents.$inferSelect;
+
+// Consent history for audit trail
+export const consentHistory = pgTable("consent_history", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  purposeId: integer("purpose_id").notNull().references(() => consentPurposes.id),
+  action: varchar("action").notNull(), // 'granted', 'withdrawn', 'expired', 'updated'
+  previousValue: boolean("previous_value"),
+  newValue: boolean("new_value"),
+  reason: text("reason"),
+  ipAddress: varchar("ip_address"),
+  userAgent: text("user_agent"),
+  timestamp: timestamp("timestamp").defaultNow(),
+}, (table) => [
+  index("consent_history_user_idx").on(table.userId),
+  index("consent_history_timestamp_idx").on(table.timestamp.desc()),
+]);
+
+export const insertConsentHistorySchema = createInsertSchema(consentHistory).omit({
+  id: true,
+  timestamp: true,
+});
+
+export type InsertConsentHistory = z.infer<typeof insertConsentHistorySchema>;
+export type ConsentHistory = typeof consentHistory.$inferSelect;

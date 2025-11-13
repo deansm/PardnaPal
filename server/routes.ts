@@ -6,6 +6,7 @@ import { setupWebSocketServer, wsServer } from "./websocket";
 import { calculateTrustScore, updateMemberMetrics, getTrustScoreBreakdown } from "./trustScore";
 import { twoFactorService } from "./twoFactorService";
 import { dataPrivacyService } from "./dataPrivacyService";
+import { consentService } from "./consentService";
 import { 
   insertGroupSchema, 
   insertGroupMemberSchema, 
@@ -1701,6 +1702,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to regenerate backup codes" });
     }
   });
+
+  // Consent Management endpoints
+  app.get('/api/consent/purposes', isAuthenticated, async (req: any, res) => {
+    try {
+      const purposes = await consentService.getAllPurposes();
+      res.json(purposes);
+    } catch (error) {
+      console.error("Error fetching consent purposes:", error);
+      res.status(500).json({ message: "Failed to fetch consent purposes" });
+    }
+  });
+
+  app.get('/api/consent/user-consents', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { purposes, consents } = await consentService.getUserConsents(userId);
+      
+      // Convert Map to object for JSON serialization
+      const consentsObject: Record<number, any> = {};
+      consents.forEach((value, key) => {
+        consentsObject[key] = value;
+      });
+
+      res.json({ purposes, consents: consentsObject });
+    } catch (error) {
+      console.error("Error fetching user consents:", error);
+      res.status(500).json({ message: "Failed to fetch user consents" });
+    }
+  });
+
+  app.post('/api/consent/update', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { purposeId, consentGiven, method = 'explicit' } = req.body;
+      
+      const ipAddress = req.ip || req.headers['x-forwarded-for'];
+      const userAgent = req.headers['user-agent'];
+
+      const updatedConsent = await consentService.updateUserConsent(
+        userId,
+        purposeId,
+        consentGiven,
+        method,
+        ipAddress,
+        userAgent
+      );
+
+      res.json(updatedConsent);
+    } catch (error: any) {
+      console.error("Error updating consent:", error);
+      res.status(400).json({ message: error.message || "Failed to update consent" });
+    }
+  });
+
+  app.post('/api/consent/bulk-update', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { consents } = req.body;
+      
+      const ipAddress = req.ip || req.headers['x-forwarded-for'];
+      const userAgent = req.headers['user-agent'];
+
+      await consentService.bulkUpdateUserConsents(
+        userId,
+        consents,
+        ipAddress,
+        userAgent
+      );
+
+      res.json({ message: "Consents updated successfully" });
+    } catch (error) {
+      console.error("Error bulk updating consents:", error);
+      res.status(500).json({ message: "Failed to update consents" });
+    }
+  });
+
+  app.get('/api/consent/history', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      const history = await consentService.getUserConsentHistory(userId, limit);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching consent history:", error);
+      res.status(500).json({ message: "Failed to fetch consent history" });
+    }
+  });
+
+  app.get('/api/consent/check/:purposeCode', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { purposeCode } = req.params;
+      
+      const hasConsent = await consentService.hasConsent(userId, purposeCode);
+      res.json({ hasConsent });
+    } catch (error) {
+      console.error("Error checking consent:", error);
+      res.status(500).json({ message: "Failed to check consent" });
+    }
+  });
+
+  // Initialize default consent purposes on startup
+  consentService.initializeDefaultPurposes().catch(console.error);
 
   // GDPR/CCPA Data Privacy endpoints
   app.get('/api/user/data-export', isAuthenticated, async (req: any, res) => {

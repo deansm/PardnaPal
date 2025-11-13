@@ -17,6 +17,7 @@ import MemberVerification from "@/components/MemberVerification";
 import { SMSPreferences } from "@/components/SMSPreferences";
 import { TwoFactorSettings } from "@/components/TwoFactorSettings";
 import { DataPrivacySettings } from "@/components/DataPrivacySettings";
+import { ConsentManagement } from "@/components/ConsentManagement";
 import { useLocation } from "wouter";
 
 export default function Settings() {
@@ -109,7 +110,7 @@ export default function Settings() {
           </div>
 
           <Tabs defaultValue="profile" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="profile" data-testid="tab-profile">
                 <User className="h-4 w-4 mr-2" />
                 Profile
@@ -117,6 +118,10 @@ export default function Settings() {
               <TabsTrigger value="notifications" data-testid="tab-notifications">
                 <Bell className="h-4 w-4 mr-2" />
                 Notifications
+              </TabsTrigger>
+              <TabsTrigger value="privacy" data-testid="tab-privacy">
+                <Shield className="h-4 w-4 mr-2" />
+                Privacy
               </TabsTrigger>
               <TabsTrigger value="security" data-testid="tab-security">
                 <Shield className="h-4 w-4 mr-2" />
@@ -263,6 +268,12 @@ export default function Settings() {
               </Card>
             </TabsContent>
 
+            <TabsContent value="privacy" className="space-y-6">
+              <ConsentManagement />
+              
+              <DataPrivacySettings />
+            </TabsContent>
+
             <TabsContent value="security" className="space-y-6">
               <Card>
                 <CardHeader>
@@ -299,8 +310,6 @@ export default function Settings() {
               </Card>
 
               <TwoFactorSettings />
-
-              <DataPrivacySettings />
             </TabsContent>
           </Tabs>
         </div>
