@@ -98,6 +98,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("Parsed group data:", JSON.stringify(groupData, null, 2));
       const group = await storage.createGroup(groupData);
+      
+      // Check if AML review is required for this group
+      const amlCheck = await complianceService.checkAmlRequirement(
+        group.id,
+        group.handAmount,
+        group.totalMembers
+      );
+      
+      if (amlCheck.required) {
+        console.log(`AML review triggered for group ${group.id}: ${amlCheck.triggerReason}, total amount: $${amlCheck.totalAmount}`);
+        await complianceService.createAmlReview(
+          group.id,
+          group.handAmount,
+          group.totalMembers,
+          amlCheck.triggerReason!
+        );
+      }
+      
       res.status(201).json(group);
     } catch (error) {
       if (error instanceof z.ZodError) {

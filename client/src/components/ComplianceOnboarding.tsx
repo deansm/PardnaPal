@@ -47,32 +47,44 @@ export default function ComplianceOnboarding({ onComplete }: { onComplete: () =>
 
   const submitCompliance = useMutation({
     mutationFn: async (values: z.infer<typeof formSchema>) => {
-      // Submit age verification
-      const ageResponse = await apiRequest("/api/compliance/verify-age", "POST", { 
-        dateOfBirth: values.dateOfBirth 
-      });
+      try {
+        console.log("Starting compliance submission...");
+        
+        // Submit age verification
+        const ageResponse = await apiRequest("POST", "/api/compliance/verify-age", { 
+          dateOfBirth: values.dateOfBirth 
+        });
+        console.log("Age verification response:", ageResponse);
 
-      if (!ageResponse || (ageResponse as any).error) {
-        throw new Error((ageResponse as any)?.error || "Age verification failed");
+        // Accept terms of service
+        const termsResponse = await apiRequest("POST", "/api/compliance/accept-terms");
+        console.log("Terms acceptance response:", termsResponse);
+
+        // Accept privacy policy
+        const privacyResponse = await apiRequest("POST", "/api/compliance/accept-privacy");
+        console.log("Privacy acceptance response:", privacyResponse);
+
+        return { success: true };
+      } catch (error) {
+        console.error("Compliance submission error:", error);
+        throw error;
       }
-
-      // Accept terms of service
-      await apiRequest("/api/compliance/accept-terms", "POST");
-
-      // Accept privacy policy
-      await apiRequest("/api/compliance/accept-privacy", "POST");
-
-      return { success: true };
     },
     onSuccess: () => {
+      console.log("Compliance submission successful, calling onComplete");
+      queryClient.invalidateQueries({ queryKey: ["/api/compliance/status"] });
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       toast({
         title: "Welcome to Pardna!",
         description: "Your compliance verification is complete.",
       });
-      onComplete();
+      // Call onComplete after a short delay to ensure state updates
+      setTimeout(() => {
+        onComplete();
+      }, 100);
     },
     onError: (error: any) => {
+      console.error("Compliance submission failed:", error);
       toast({
         title: "Verification Failed",
         description: error.message || "Please try again",
@@ -82,6 +94,18 @@ export default function ComplianceOnboarding({ onComplete }: { onComplete: () =>
   });
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
+    console.log("Submitting compliance with values:", values);
+    
+    // Ensure all fields are filled
+    if (!values.dateOfBirth || !values.acceptTerms || !values.acceptPrivacy) {
+      toast({
+        title: "Incomplete Form",
+        description: "Please complete all required fields",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     submitCompliance.mutate(values);
   };
 
