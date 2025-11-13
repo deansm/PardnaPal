@@ -58,7 +58,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/groups', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const groups = await storage.getGroupsByUserId(userId);
+      // Get all groups where user is creator OR member
+      const groups = await storage.getAllUserGroups(userId);
       res.json(groups);
     } catch (error) {
       console.error("Error fetching groups:", error);

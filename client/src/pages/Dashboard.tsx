@@ -18,13 +18,15 @@ export default function Dashboard() {
   const [showCompliance, setShowCompliance] = useState(false);
   
   // Check compliance status
-  const { data: complianceStatus } = useQuery({
+  const { data: complianceStatus, refetch: refetchCompliance } = useQuery({
     queryKey: ["/api/compliance/status"],
   });
   
   useEffect(() => {
     if (complianceStatus && !complianceStatus.isCompliant) {
       setShowCompliance(true);
+    } else if (complianceStatus && complianceStatus.isCompliant) {
+      setShowCompliance(false);
     }
   }, [complianceStatus]);
 
@@ -49,8 +51,11 @@ export default function Dashboard() {
   };
 
   // Show compliance onboarding if needed
-  if (showCompliance) {
-    return <ComplianceOnboarding onComplete={() => setShowCompliance(false)} />;
+  if (showCompliance && complianceStatus && !complianceStatus.isCompliant) {
+    return <ComplianceOnboarding onComplete={async () => {
+      setShowCompliance(false);
+      await refetchCompliance();
+    }} />;
   }
 
   return (
