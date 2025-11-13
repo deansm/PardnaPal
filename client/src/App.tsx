@@ -14,6 +14,8 @@ import Invitations from "@/pages/Invitations";
 import Settings from "@/pages/Settings";
 import Notifications from "@/pages/Notifications";
 import Calculator from "@/pages/Calculator";
+import TermsOfService from "@/pages/TermsOfService";
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect } from "react";
@@ -54,6 +56,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/calculator" component={Calculator} />
+      <Route path="/terms" component={TermsOfService} />
+      <Route path="/privacy" component={PrivacyPolicy} />
       {isLoading || !isAuthenticated ? (
         <Route path="/" component={LandingPage} />
       ) : (

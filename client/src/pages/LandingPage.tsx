@@ -35,8 +35,36 @@ export default function LandingPage() {
       </div>
 
       <footer className="border-t py-8">
-        <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-          <p>© 2025 Pardna. Building financial trust together.</p>
+        <div className="container mx-auto px-4">
+          <div className="flex flex-col items-center space-y-4">
+            <div className="flex gap-6 text-sm">
+              <a 
+                href="/terms" 
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                data-testid="link-terms"
+              >
+                Terms of Service
+              </a>
+              <a 
+                href="/privacy" 
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                data-testid="link-privacy"
+              >
+                Privacy Policy
+              </a>
+              <a 
+                href="/calculator" 
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                data-testid="link-calculator"
+              >
+                Contribution Calculator
+              </a>
+            </div>
+            <p className="text-sm text-muted-foreground text-center">
+              © 2025 Pardna. Building financial trust together.<br />
+              By using Pardna, you agree to our Terms of Service and Privacy Policy.
+            </p>
+          </div>
         </div>
       </footer>
     </div>
