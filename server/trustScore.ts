@@ -197,10 +197,10 @@ export async function getTrustScoreBreakdown(userId: string) {
   const referencesData = await db
     .select()
     .from(references)
-    .where(eq(references.toUserId, userId));
+    .where(eq(references.referenceFor, userId));
   
   const totalReferences = referencesData.length;
-  const positiveReferences = referencesData.filter((r) => r.overallRating >= 4).length;
+  const positiveReferences = referencesData.filter((r) => r.rating >= 4).length;
   const referenceBonus = Math.min((totalReferences / 10) * 10, 10);
 
   // Get blacklist data

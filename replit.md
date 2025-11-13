@@ -21,6 +21,11 @@ The backend uses Express.js on Node.js with TypeScript. Authentication is manage
 - **Audit Logging**: Immutable audit trail with SHA-256 hash chaining for tamper detection, capturing all financial transactions and user actions
 - **Database Triggers**: Automatic audit logging for payments, payouts, and insurance operations with hash chain integrity
 - **Backup & Recovery**: Documented procedures with RPO of 1 hour and RTO of 4 hours, including disaster recovery scenarios
+- **Two-Factor Authentication (2FA)**: TOTP-based authentication with QR codes, backup codes, and encrypted secret storage
+- **GDPR/CCPA Compliance**: Full data export (ZIP), right to erasure (anonymize/delete), data transparency, and user privacy rights
+- **Consent Management**: Purpose-based consent tracking with history, required/optional categories, and compliance monitoring
+- **Automated Security Audits**: Daily security checks at 3 AM with comprehensive metrics, vulnerability detection, and compliance scoring (63% current compliance)
+- **Trust Score System**: Bug fixed, now properly calculates scores based on payment history, references, and participation
 
 ### Feature Specifications
 - **Group Management**: Creation and configuration of pardna groups, including end dates, payout methods, and banker rotation.
