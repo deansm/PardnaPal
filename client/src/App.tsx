@@ -18,9 +18,10 @@ import SubmitPayment from "@/pages/SubmitPayment";
 import TermsOfService from "@/pages/TermsOfService";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import Pricing from "@/pages/Pricing";
+import AdminDashboard from "@/pages/AdminDashboard";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/hooks/useAuth";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 function ProtectedRoute({ component: Component, ...rest }: any) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -37,6 +38,48 @@ function ProtectedRoute({ component: Component, ...rest }: any) {
   }
 
   if (!isAuthenticated) {
+    return null;
+  }
+
+  return <Component {...rest} />;
+}
+
+function AdminProtectedRoute({ component: Component, ...rest }: any) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+  const [hasAccess, setHasAccess] = useState<boolean | null>(null);
+
+  // Check admin access via API call
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      fetch('/api/admin/subscription-stats', {
+        credentials: 'include',
+      })
+        .then(res => {
+          if (res.status === 403) {
+            setHasAccess(false);
+            setLocation('/dashboard');
+          } else if (res.ok) {
+            setHasAccess(true);
+          } else {
+            setHasAccess(false);
+            setLocation('/dashboard');
+          }
+        })
+        .catch(() => {
+          setHasAccess(false);
+          setLocation('/dashboard');
+        });
+    } else if (!isLoading && !isAuthenticated) {
+      setLocation('/');
+    }
+  }, [isAuthenticated, isLoading, setLocation]);
+
+  if (isLoading || hasAccess === null) {
+    return null;
+  }
+
+  if (!isAuthenticated || !hasAccess) {
     return null;
   }
 
@@ -95,6 +138,9 @@ function Router() {
       </Route>
       <Route path="/submit-payment/:paymentId">
         {(params) => <ProtectedRoute component={SubmitPayment} params={params} />}
+      </Route>
+      <Route path="/admin">
+        {() => <AdminProtectedRoute component={AdminDashboard} />}
       </Route>
       <Route component={NotFound} />
     </Switch>

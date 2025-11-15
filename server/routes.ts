@@ -1,6 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { db } from "./db";
+import { users, userSubscriptions } from "@shared/schema";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { setupWebSocketServer, wsServer } from "./websocket";
 import { calculateTrustScore, updateMemberMetrics, getTrustScoreBreakdown } from "./trustScore";
@@ -10,6 +12,7 @@ import { consentService } from "./consentService";
 import { complianceService } from "./complianceService";
 import { registerSubscriptionRoutes } from "./subscriptionRoutes";
 import { canCreateGroup, canAddGroupMembers, getUserPlanLimits, calculateTransactionFee } from "./featureGating";
+import { isAdmin } from "./adminAuth";
 import Stripe from "stripe";
 import { 
   insertGroupSchema, 
@@ -2334,6 +2337,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // User plan limits endpoint
   app.get('/api/user/plan-limits', isAuthenticated, getUserPlanLimits);
+
+  // Admin subscription analytics endpoint (protected with admin check)
+  app.get('/api/admin/subscription-stats', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Get all user subscriptions
+      const allUsers = await db.select().from(users);
+      const allSubscriptions = await db.select().from(userSubscriptions);
+      
+      // Count users by plan
+      const freePlan = await storage.getSubscriptionPlanByName('free');
+      const proPlan = await storage.getSubscriptionPlanByName('pro');
+      const enterprisePlan = await storage.getSubscriptionPlanByName('enterprise');
+      
+      const freeUsers = allUsers.length - allSubscriptions.length;
+      const proUsers = allSubscriptions.filter((s: any) => s.planId === proPlan?.id).length;
+      const enterpriseUsers = allSubscriptions.filter((s: any) => s.planId === enterprisePlan?.id).length;
+      
+      // Calculate MRR
+      const mrr = (proUsers * 4.99) + (enterpriseUsers * 19.99);
+      
+      // Get total transaction fees
+      const totalFees = await storage.getTotalFeesCollected();
+      
+      res.json({
+        totalRevenue: (mrr * 12).toFixed(2),
+        activeSubscriptions: allSubscriptions.filter((s: any) => s.status === 'active').length,
+        freeUsers,
+        proUsers,
+        enterpriseUsers,
+        totalFees,
+        monthlyRecurringRevenue: mrr.toFixed(2),
+      });
+    } catch (error) {
+      console.error('Error fetching subscription stats:', error);
+      res.status(500).json({ message: 'Failed to fetch subscription stats' });
+    }
+  });
 
   const httpServer = createServer(app);
   

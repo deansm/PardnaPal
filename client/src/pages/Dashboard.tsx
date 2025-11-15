@@ -5,6 +5,7 @@ import GroupCard from "@/components/GroupCard";
 import PaymentTimeline from "@/components/PaymentTimeline";
 import NextPayoutWidget from "@/components/NextPayoutWidget";
 import ComplianceOnboarding from "@/components/ComplianceOnboarding";
+import { PlanLimitsBanner } from "@/components/UpgradePrompt";
 import { JamaicanPattern, JamaicanCircle } from "@/components/JamaicanPattern";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
@@ -67,6 +68,8 @@ export default function Dashboard() {
       <Navbar />
       
       <div className="container mx-auto px-4 py-8 space-y-8 relative z-10">
+        <PlanLimitsBanner />
+        
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-3xl font-bold font-accent bg-gradient-to-r from-primary to-destructive bg-clip-text text-transparent" data-testid="text-dashboard-title">
