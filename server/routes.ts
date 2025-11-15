@@ -8,6 +8,8 @@ import { twoFactorService } from "./twoFactorService";
 import { dataPrivacyService } from "./dataPrivacyService";
 import { consentService } from "./consentService";
 import { complianceService } from "./complianceService";
+import { registerSubscriptionRoutes } from "./subscriptionRoutes";
+import { canCreateGroup, canAddGroupMembers, getUserPlanLimits, calculateTransactionFee } from "./featureGating";
 import Stripe from "stripe";
 import { 
   insertGroupSchema, 
@@ -92,7 +94,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/groups', isAuthenticated, async (req: any, res) => {
+  app.post('/api/groups', isAuthenticated, canCreateGroup, canAddGroupMembers, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       console.log("Creating group with data:", JSON.stringify(req.body, null, 2));
@@ -317,19 +319,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const payment = await storage.updatePayment(paymentId, updateData);
       
-      // Create notification for the member
+      // Get member for transaction fee calculation
       const member = await storage.getGroupMember(existingPayment.memberId);
+      
+      // Calculate and record transaction fee if payment is confirmed
+      let transactionFee = null;
+      if (confirmed && member?.userId) {
+        const feeCalculation = await calculateTransactionFee(
+          member.userId,
+          parseFloat(existingPayment.amount.toString())
+        );
+        
+        if (feeCalculation.feeAmount > 0) {
+          transactionFee = await storage.createTransactionFee({
+            userId: member.userId,
+            groupId: existingPayment.groupId,
+            paymentId: existingPayment.id,
+            paymentAmount: existingPayment.amount.toString(),
+            feePercent: feeCalculation.feePercent.toString(),
+            feeAmount: feeCalculation.feeAmount.toString(),
+            status: 'collected',
+          });
+        }
+      }
+      
+      // Create notification for the member
       if (member?.userId) {
+        const feeMessage = transactionFee 
+          ? ` A transaction fee of $${transactionFee.feeAmount} (${transactionFee.feePercent}%) was applied.`
+          : '';
+        
         await storage.createNotification({
           userId: member.userId,
           groupId: existingPayment.groupId,
           type: confirmed ? 'payment_confirmed' : 'payment_rejected',
           title: confirmed ? 'Payment Confirmed' : 'Payment Rejected',
           message: confirmed 
-            ? `Your payment of $${existingPayment.amount} for ${group.name} has been confirmed by the banker.`
+            ? `Your payment of $${existingPayment.amount} for ${group.name} has been confirmed by the banker.${feeMessage}`
             : `Your payment of $${existingPayment.amount} for ${group.name} was rejected. Please contact the banker.`,
           actionUrl: `/group/${existingPayment.groupId}`,
-          metadata: { paymentId },
+          metadata: { paymentId, transactionFeeId: transactionFee?.id },
           isRead: false,
         });
       }
@@ -2299,6 +2328,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to run reminder checks" });
     }
   });
+
+  // Subscription and monetization routes
+  registerSubscriptionRoutes(app);
+  
+  // User plan limits endpoint
+  app.get('/api/user/plan-limits', isAuthenticated, getUserPlanLimits);
 
   const httpServer = createServer(app);
   
