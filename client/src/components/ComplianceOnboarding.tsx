@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Calendar, Shield, AlertTriangle, FileText, Lock } from "lucide-react";
+import { Calendar, Shield, AlertTriangle, FileText, Lock, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -44,6 +44,22 @@ export default function ComplianceOnboarding({ onComplete }: { onComplete: () =>
       acceptPrivacy: false,
     },
   });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/auth/logout");
+    },
+    onSuccess: () => {
+      queryClient.clear();
+      window.location.href = "/";
+    },
+  });
+
+  const handleCancel = () => {
+    if (confirm("Are you sure you want to cancel? You'll need to complete this setup to use Pardna's financial features.")) {
+      logoutMutation.mutate();
+    }
+  };
 
   const submitCompliance = useMutation({
     mutationFn: async (values: z.infer<typeof formSchema>) => {
@@ -113,9 +129,20 @@ export default function ComplianceOnboarding({ onComplete }: { onComplete: () =>
     <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <Card className="w-full max-w-2xl max-h-[90vh] overflow-hidden">
         <CardHeader className="pb-4">
-          <div className="flex items-center gap-2">
-            <Shield className="h-6 w-6 text-primary" />
-            <CardTitle>Complete Your Account Setup</CardTitle>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Shield className="h-6 w-6 text-primary" />
+              <CardTitle>Complete Your Account Setup</CardTitle>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleCancel}
+              disabled={logoutMutation.isPending}
+              data-testid="button-cancel-onboarding"
+            >
+              <X className="h-4 w-4" />
+            </Button>
           </div>
           <CardDescription>
             We need to verify a few details to ensure Pardna is safe and compliant for everyone.
