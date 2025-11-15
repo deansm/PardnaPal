@@ -17,6 +17,7 @@ import Calculator from "@/pages/Calculator";
 import SubmitPayment from "@/pages/SubmitPayment";
 import TermsOfService from "@/pages/TermsOfService";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
+import Pricing from "@/pages/Pricing";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect } from "react";
@@ -59,6 +60,7 @@ function Router() {
       <Route path="/calculator" component={Calculator} />
       <Route path="/terms" component={TermsOfService} />
       <Route path="/privacy" component={PrivacyPolicy} />
+      <Route path="/pricing" component={Pricing} />
       {isLoading || !isAuthenticated ? (
         <Route path="/" component={LandingPage} />
       ) : (
