@@ -45,19 +45,10 @@ export default function ComplianceOnboarding({ onComplete }: { onComplete: () =>
     },
   });
 
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/auth/logout");
-    },
-    onSuccess: () => {
-      queryClient.clear();
-      window.location.href = "/";
-    },
-  });
-
   const handleCancel = () => {
     if (confirm("Are you sure you want to cancel? You'll need to complete this setup to use Pardna's financial features.")) {
-      logoutMutation.mutate();
+      // Redirect to the logout endpoint which will handle session cleanup and redirect
+      window.location.href = "/api/logout";
     }
   };
 
@@ -138,7 +129,6 @@ export default function ComplianceOnboarding({ onComplete }: { onComplete: () =>
               variant="ghost"
               size="icon"
               onClick={handleCancel}
-              disabled={logoutMutation.isPending}
               data-testid="button-cancel-onboarding"
             >
               <X className="h-4 w-4" />

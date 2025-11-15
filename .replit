@@ -47,7 +47,7 @@ localPort = 40415
 externalPort = 5000
 
 [[ports]]
-localPort = 40525
+localPort = 40441
 externalPort = 5173
 
 [[ports]]
