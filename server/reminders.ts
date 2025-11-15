@@ -9,13 +9,13 @@ export class ReminderService {
   async checkAndSendPaymentReminders(): Promise<number> {
     const now = new Date();
     const sevenDaysAgo = addDays(now, -7);
-    const threeDaysFromNow = addDays(now, 3);
+    const tomorrow = addDays(now, 1);
     let remindersSent = 0;
     
-    // Get all payments due from 7 days ago to 3 days from now (captures overdue + upcoming)
+    // Get all payments due from 7 days ago to tomorrow (captures overdue + due today/tomorrow)
     const allPayments = await storage.getPaymentsDueBetween(
       startOfDay(sevenDaysAgo),
-      endOfDay(threeDaysFromNow)
+      endOfDay(tomorrow)
     );
     
     for (const payment of allPayments) {
@@ -24,82 +24,114 @@ export class ReminderService {
       
       if (!group || !member || !member.userId) continue;
       
-      // Check if payment is overdue
-      if (isBefore(payment.dueDate, startOfDay(now)) && payment.status === 'pending') {
-        // Send late payment notification
-        const existingNotification = await storage.getNotificationsByUserId(member.userId, 50);
-        const alreadyNotified = existingNotification.some(n => {
-          if (n.type !== 'payment_late' || !n.createdAt) return false;
+      const daysSincedue = Math.floor(
+        (now.getTime() - payment.dueDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
+      const daysUntilDue = Math.floor(
+        (payment.dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+      );
+      
+      // Skip if payment is already paid
+      if (payment.status !== 'pending') continue;
+      
+      let reminderType: 'payment_due_today' | 'payment_late_1day' | 'payment_late_3days' | 'payment_reminder' | null = null;
+      let title = '';
+      let message = '';
+      let urgency: 'low' | 'medium' | 'high' | 'critical' = 'low';
+      
+      // Determine which reminder to send based on escalation pattern
+      if (daysUntilDue === 0) {
+        // Payment due today
+        reminderType = 'payment_due_today';
+        title = 'Payment Due Today!';
+        message = `Your payment of $${payment.amount} for ${group.name} is due TODAY. Please make your payment immediately.`;
+        urgency = 'high';
+      } else if (daysSincedue === 1) {
+        // 1 day overdue
+        reminderType = 'payment_late_1day';
+        title = 'Payment Overdue - 1 Day Late';
+        message = `URGENT: Your payment of $${payment.amount} for ${group.name} is now 1 day overdue. This affects all group members. Please pay immediately.`;
+        urgency = 'critical';
+      } else if (daysSincedue === 3) {
+        // 3 days overdue
+        reminderType = 'payment_late_3days';
+        title = 'FINAL NOTICE - Payment 3 Days Overdue';
+        message = `CRITICAL: Your payment of $${payment.amount} for ${group.name} is now 3 DAYS OVERDUE. Your late payment is impacting the entire group. Immediate action required.`;
+        urgency = 'critical';
+      } else if (daysUntilDue === 3) {
+        // 3 days before due date (existing reminder)
+        reminderType = 'payment_reminder';
+        title = 'Payment Due Soon';
+        message = `Your payment of $${payment.amount} for ${group.name} is due in 3 days.`;
+        urgency = 'low';
+      }
+      
+      if (reminderType) {
+        // Check if we've already sent this specific reminder
+        const existingNotifications = await storage.getNotificationsByUserId(member.userId, 100);
+        const alreadySentToday = existingNotifications.some(n => {
+          if (!n.createdAt) return false;
           const metadata = n.metadata as PaymentReminderMetadata | null;
+          // Check if we sent this exact type of reminder for this payment in the last 20 hours
           return (
             metadata?.paymentId === payment.id &&
-            isAfter(new Date(n.createdAt), addDays(now, -1)) // Sent in last 24h
+            n.message?.includes(message.substring(0, 30)) && // Check message similarity
+            isAfter(new Date(n.createdAt), addDays(now, -0.83)) // Sent in last 20 hours
           );
         });
         
-        if (!alreadyNotified) {
-          const notificationMessage = `Your payment of $${payment.amount} for ${group.name} is overdue. Please make your payment as soon as possible.`;
-          
+        if (!alreadySentToday) {
+          // Create notification for the late member
           await storage.createNotification({
             userId: member.userId,
             groupId: payment.groupId,
-            type: 'payment_late',
-            title: 'Payment Overdue',
-            message: notificationMessage,
-            actionUrl: `/group/${payment.groupId}`,
-            metadata: { paymentId: payment.id },
+            type: urgency === 'critical' ? 'payment_late' : 'payment_reminder',
+            title,
+            message,
+            actionUrl: `/submit-payment/${payment.groupId}/${payment.id}`,
+            metadata: { 
+              paymentId: payment.id,
+              reminderType,
+              daysLate: daysSincedue > 0 ? daysSincedue : undefined
+            },
             isRead: false,
           });
           
-          // Send SMS if enabled and phone number available
+          // Send SMS if enabled and payment is urgent
           const user = await storage.getUserById(member.userId);
-          if (user?.smsNotificationsEnabled && user?.phone) {
+          if (user?.smsNotificationsEnabled && user?.phone && urgency !== 'low') {
             await sendSMS({
               to: user.phone,
-              message: `Pardna Alert: ${notificationMessage}`
+              message: `Pardna ${urgency === 'critical' ? 'URGENT' : 'Alert'}: ${message}`
             });
           }
           
-          remindersSent++;
-        }
-      } 
-      // Check if payment is due soon (within 3 days)
-      else if (payment.status === 'pending') {
-        const existingNotification = await storage.getNotificationsByUserId(member.userId, 50);
-        const alreadyNotified = existingNotification.some(n => {
-          if (n.type !== 'payment_reminder' || !n.createdAt) return false;
-          const metadata = n.metadata as PaymentReminderMetadata | null;
-          return (
-            metadata?.paymentId === payment.id &&
-            isAfter(new Date(n.createdAt), addDays(now, -3)) // Sent in last 72h
-          );
-        });
-        
-        if (!alreadyNotified) {
-          const daysUntilDue = Math.ceil(
-            (payment.dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
-          );
-          
-          const notificationMessage = `Your payment of $${payment.amount} for ${group.name} is due in ${daysUntilDue} day${daysUntilDue === 1 ? '' : 's'}.`;
-          
-          await storage.createNotification({
-            userId: member.userId,
-            groupId: payment.groupId,
-            type: 'payment_reminder',
-            title: 'Payment Due Soon',
-            message: notificationMessage,
-            actionUrl: `/group/${payment.groupId}`,
-            metadata: { paymentId: payment.id },
-            isRead: false,
-          });
-          
-          // Send SMS if enabled and phone number available
-          const user = await storage.getUserById(member.userId);
-          if (user?.smsNotificationsEnabled && user?.phone) {
-            await sendSMS({
-              to: user.phone,
-              message: `Pardna Reminder: ${notificationMessage}`
-            });
+          // For late payments, notify ALL group members (except the late payer)
+          if (daysSincedue > 0) {
+            const allMembers = await storage.getGroupMembers(payment.groupId);
+            for (const otherMember of allMembers) {
+              if (otherMember.userId && otherMember.userId !== member.userId) {
+                const lateUser = await storage.getUserById(member.userId);
+                const lateNotificationMessage = daysSincedue === 1 
+                  ? `${lateUser?.firstName || 'A member'}'s payment of $${payment.amount} is now 1 day overdue.`
+                  : `ALERT: ${lateUser?.firstName || 'A member'}'s payment is now ${daysSincedue} days overdue. This may affect payout schedules.`;
+                
+                await storage.createNotification({
+                  userId: otherMember.userId,
+                  groupId: payment.groupId,
+                  type: 'payment_late',
+                  title: `Group Member Payment Late`,
+                  message: lateNotificationMessage,
+                  actionUrl: `/group/${payment.groupId}`,
+                  metadata: { 
+                    paymentId: payment.id,
+                    lateMemberId: member.userId,
+                    daysLate: daysSincedue
+                  },
+                  isRead: false,
+                });
+              }
+            }
           }
           
           remindersSent++;

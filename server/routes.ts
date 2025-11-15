@@ -198,17 +198,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const groupId = parseInt(req.params.id);
       const userId = req.user.claims.sub;
       
-      // Verify user owns the group
+      // Verify user is a member of the group (transparency - all members can see payment status)
       const group = await storage.getGroup(groupId);
       if (!group) {
         return res.status(404).json({ message: "Group not found" });
       }
-      if (group.createdById !== userId) {
-        return res.status(403).json({ message: "Forbidden" });
+      
+      // Check if user is creator or member
+      const members = await storage.getGroupMembers(groupId);
+      const isMember = members.some(m => m.userId === userId);
+      
+      if (!isMember && group.createdById !== userId) {
+        return res.status(403).json({ message: "You must be a group member to view payments" });
       }
       
       const payments = await storage.getPaymentsByGroupId(groupId);
-      res.json(payments);
+      
+      // Mark payments as late if they're overdue and still pending
+      const now = new Date();
+      const paymentsWithLateStatus = payments.map(payment => ({
+        ...payment,
+        // If payment is pending and past due date, mark as late
+        status: payment.status === 'pending' && new Date(payment.dueDate) < now 
+          ? 'late' as const
+          : payment.status
+      }));
+      
+      res.json(paymentsWithLateStatus);
     } catch (error) {
       console.error("Error fetching payments:", error);
       res.status(500).json({ message: "Failed to fetch payments" });
@@ -328,10 +344,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // If payment was confirmed, check if cycle is complete
-      if (confirmed) {
-        await checkCycleCompletion(existingPayment.groupId);
-      }
+      // TODO: If payment was confirmed, check if cycle is complete
+      // This would require implementing cycle progression logic
       
       res.json(payment);
     } catch (error) {
@@ -431,9 +445,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             });
 
             // Update member metrics for on-time payment
-            const member = await storage.getGroupMemberByUserId(parseInt(groupId), userId);
+            const members = await storage.getGroupMembers(parseInt(groupId));
+            const member = members.find(m => m.userId === userId);
             if (member) {
-              await updateMemberMetrics(member.id, 'payment', true);
+              await updateMemberMetrics(member.id, parseInt(groupId), 'payment', true);
             }
 
             // Broadcast payment update via WebSocket
