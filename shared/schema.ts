@@ -758,3 +758,97 @@ export const insertAmlReviewSchema = createInsertSchema(amlReviews).omit({
 
 export type InsertAmlReview = z.infer<typeof insertAmlReviewSchema>;
 export type AmlReview = typeof amlReviews.$inferSelect;
+
+// Subscription Plans - Define the three tiers (Free, Pro, Enterprise)
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 50 }).notNull().unique(), // 'free', 'pro', 'enterprise'
+  displayName: varchar("display_name", { length: 100 }).notNull(), // 'Free', 'Pro', 'Enterprise'
+  description: text("description"),
+  priceMonthly: decimal("price_monthly", { precision: 10, scale: 2 }).notNull().default('0'),
+  stripePriceId: varchar("stripe_price_id", { length: 100 }), // Stripe Price ID for paid plans
+  maxGroups: integer("max_groups"), // null = unlimited
+  maxMembersPerGroup: integer("max_members_per_group"), // null = unlimited
+  features: jsonb("features").$type<string[]>().notNull().default([]), // Array of feature names
+  transactionFeePercent: decimal("transaction_fee_percent", { precision: 5, scale: 2 }).default('0'), // 0-100 percentage
+  prioritySupport: boolean("priority_support").notNull().default(false),
+  bankerTools: boolean("banker_tools").notNull().default(false),
+  insuranceOptions: boolean("insurance_options").notNull().default(false),
+  whiteLabel: boolean("white_label").notNull().default(false),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0), // For display ordering
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
+export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
+
+// User Subscriptions - Track which plan each user has
+export const userSubscriptions = pgTable("user_subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  planId: integer("plan_id").notNull().references(() => subscriptionPlans.id),
+  stripeCustomerId: varchar("stripe_customer_id", { length: 100 }),
+  stripeSubscriptionId: varchar("stripe_subscription_id", { length: 100 }),
+  status: varchar("status", { length: 50 }).notNull().default('active'), // 'active', 'cancelled', 'past_due', 'expired'
+  currentPeriodStart: timestamp("current_period_start"),
+  currentPeriodEnd: timestamp("current_period_end"),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  cancelledAt: timestamp("cancelled_at"),
+  trialStart: timestamp("trial_start"),
+  trialEnd: timestamp("trial_end"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("user_subscriptions_user_idx").on(table.userId), // One subscription per user
+  index("user_subscriptions_stripe_customer_idx").on(table.stripeCustomerId),
+  index("user_subscriptions_stripe_subscription_idx").on(table.stripeSubscriptionId),
+  index("user_subscriptions_status_idx").on(table.status),
+]);
+
+export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema>;
+export type UserSubscription = typeof userSubscriptions.$inferSelect;
+
+// Transaction Fees - Record all fees charged on payments
+export const transactionFees = pgTable("transaction_fees", {
+  id: serial("id").primaryKey(),
+  paymentId: integer("payment_id").references(() => payments.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  groupId: integer("group_id").notNull().references(() => groups.id),
+  planId: integer("plan_id").references(() => subscriptionPlans.id),
+  paymentAmount: decimal("payment_amount", { precision: 10, scale: 2 }).notNull(),
+  feePercent: decimal("fee_percent", { precision: 5, scale: 2 }).notNull(), // Percentage charged
+  feeAmount: decimal("fee_amount", { precision: 10, scale: 2 }).notNull(), // Actual fee collected
+  currency: varchar("currency", { length: 3 }).notNull().default('USD'),
+  stripeTransactionId: varchar("stripe_transaction_id", { length: 100 }),
+  status: varchar("status", { length: 50 }).notNull().default('pending'), // 'pending', 'collected', 'refunded', 'failed'
+  metadata: jsonb("metadata"), // Additional context
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("transaction_fees_user_idx").on(table.userId),
+  index("transaction_fees_group_idx").on(table.groupId),
+  index("transaction_fees_payment_idx").on(table.paymentId),
+  index("transaction_fees_status_idx").on(table.status),
+  index("transaction_fees_created_idx").on(table.createdAt),
+]);
+
+export const insertTransactionFeeSchema = createInsertSchema(transactionFees).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTransactionFee = z.infer<typeof insertTransactionFeeSchema>;
+export type TransactionFee = typeof transactionFees.$inferSelect;
