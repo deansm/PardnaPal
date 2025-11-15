@@ -18,6 +18,9 @@ import {
   insuranceFunds,
   insuranceContributions,
   insuranceClaims,
+  subscriptionPlans,
+  userSubscriptions,
+  transactionFees,
   type User,
   type UpsertUser,
   type Group,
@@ -59,6 +62,11 @@ import {
   type InsertInsuranceContribution,
   type InsuranceClaim,
   type InsertInsuranceClaim,
+  type SubscriptionPlan,
+  type InsertUserSubscription,
+  type UserSubscription,
+  type TransactionFee,
+  type InsertTransactionFee,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, or, inArray, between, gte, lte } from "drizzle-orm";
@@ -179,6 +187,21 @@ export interface IStorage {
   getInsuranceClaimsByFundId(fundId: number): Promise<InsuranceClaim[]>;
   createInsuranceClaim(claim: InsertInsuranceClaim): Promise<InsuranceClaim>;
   updateInsuranceClaim(id: number, claim: Partial<InsuranceClaim>): Promise<InsuranceClaim | undefined>;
+  
+  // Subscription operations
+  getSubscriptionPlans(): Promise<SubscriptionPlan[]>;
+  getSubscriptionPlanById(id: number): Promise<SubscriptionPlan | undefined>;
+  getSubscriptionPlanByName(name: string): Promise<SubscriptionPlan | undefined>;
+  getUserSubscription(userId: string): Promise<UserSubscription | undefined>;
+  createUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
+  updateUserSubscription(userId: string, updates: Partial<UserSubscription>): Promise<UserSubscription | undefined>;
+  cancelUserSubscription(userId: string): Promise<UserSubscription | undefined>;
+  
+  // Transaction fee operations
+  createTransactionFee(fee: InsertTransactionFee): Promise<TransactionFee>;
+  getTransactionFeesByUserId(userId: string): Promise<TransactionFee[]>;
+  getTransactionFeesByGroupId(groupId: number): Promise<TransactionFee[]>;
+  getTotalFeesCollected(): Promise<string>; // Returns decimal as string
 }
 
 export class DatabaseStorage implements IStorage {
@@ -872,6 +895,108 @@ export class DatabaseStorage implements IStorage {
       .where(eq(insuranceClaims.id, id))
       .returning();
     return claim;
+  }
+
+  // Subscription operations
+  async getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+    return await db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.isActive, true))
+      .orderBy(subscriptionPlans.sortOrder);
+  }
+
+  async getSubscriptionPlanById(id: number): Promise<SubscriptionPlan | undefined> {
+    const [plan] = await db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.id, id))
+      .limit(1);
+    return plan;
+  }
+
+  async getSubscriptionPlanByName(name: string): Promise<SubscriptionPlan | undefined> {
+    const [plan] = await db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.name, name))
+      .limit(1);
+    return plan;
+  }
+
+  async getUserSubscription(userId: string): Promise<UserSubscription | undefined> {
+    const [subscription] = await db
+      .select()
+      .from(userSubscriptions)
+      .where(eq(userSubscriptions.userId, userId))
+      .limit(1);
+    return subscription;
+  }
+
+  async createUserSubscription(subscriptionData: InsertUserSubscription): Promise<UserSubscription> {
+    const [subscription] = await db
+      .insert(userSubscriptions)
+      .values(subscriptionData)
+      .returning();
+    return subscription;
+  }
+
+  async updateUserSubscription(userId: string, updates: Partial<UserSubscription>): Promise<UserSubscription | undefined> {
+    const [subscription] = await db
+      .update(userSubscriptions)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(userSubscriptions.userId, userId))
+      .returning();
+    return subscription;
+  }
+
+  async cancelUserSubscription(userId: string): Promise<UserSubscription | undefined> {
+    const [subscription] = await db
+      .update(userSubscriptions)
+      .set({
+        status: 'cancelled',
+        cancelledAt: new Date(),
+        cancelAtPeriodEnd: true,
+        updatedAt: new Date()
+      })
+      .where(eq(userSubscriptions.userId, userId))
+      .returning();
+    return subscription;
+  }
+
+  // Transaction fee operations
+  async createTransactionFee(feeData: InsertTransactionFee): Promise<TransactionFee> {
+    const [fee] = await db
+      .insert(transactionFees)
+      .values(feeData)
+      .returning();
+    return fee;
+  }
+
+  async getTransactionFeesByUserId(userId: string): Promise<TransactionFee[]> {
+    return await db
+      .select()
+      .from(transactionFees)
+      .where(eq(transactionFees.userId, userId))
+      .orderBy(desc(transactionFees.createdAt));
+  }
+
+  async getTransactionFeesByGroupId(groupId: number): Promise<TransactionFee[]> {
+    return await db
+      .select()
+      .from(transactionFees)
+      .where(eq(transactionFees.groupId, groupId))
+      .orderBy(desc(transactionFees.createdAt));
+  }
+
+  async getTotalFeesCollected(): Promise<string> {
+    const result = await db
+      .select()
+      .from(transactionFees)
+      .where(eq(transactionFees.status, 'collected'));
+    
+    const total = result.reduce((sum, fee) => sum + parseFloat(fee.feeAmount.toString()), 0);
+    return total.toString();
   }
 }
 
