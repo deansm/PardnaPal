@@ -1,0 +1,59 @@
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+Starting cron jobs for automated reminders and security audits...
+Running scheduled reminder check...
+5:54:45 PM [express] serving on port 5000
+Reminder check completed: 0 payment reminders, 0 payout reminders sent
+Running automated security audit...
+Starting security audit be996d36-42b9-4172-a3a2-aeaeaa496a07 at 2025-11-15T17:54:45.185Z
+Security audit be996d36-42b9-4172-a3a2-aeaeaa496a07 completed: 7 passed, 1 warnings, 2 failures
+
+============================================================
+SECURITY AUDIT REPORT
+============================================================
+Report ID: be996d36-42b9-4172-a3a2-aeaeaa496a07
+Generated: 2025-11-15T17:54:45.185Z
+
+SUMMARY
+----------------------------------------
+Total Security Checks: 10
+✅ Passed: 7
+⚠️  Warnings: 1
+❌ Failures: 2
+Compliance Score: 63%
+
+CRITICAL ISSUES
+----------------------------------------
+❌ 2FA Adoption Rate: 0.0%
+   → Encourage users to enable two-factor authentication
+❌ Audit Log Integrity: 55 violations detected
+   → CRITICAL: Audit log tampering detected
+
+VULNERABILITIES DETECTED
+----------------------------------------
+🔴 [MEDIUM] Users Without 2FA
+   71 users have not enabled two-factor authentication
+   → Encourage or require users to enable 2FA for enhanced security
+🔴 [HIGH] Unaudited Payments
+   3 payments without audit trail
+   → Ensure all financial transactions are audited
+
+COMPLIANCE ISSUES
+----------------------------------------
+❌ [GDPR] Privacy Policy Consent
+   → Ensure all users have provided necessary consents
+⚠️ [Data Retention] Inactive User Data Management
+   → Review and clean up inactive user accounts
+❌ [Consent Management] Required Consent: Essential Services
+   → Ensure all users consent to Essential Services
+
+============================================================
+
+A PostCSS plugin did not pass the `from` option to `postcss.parse`. This may cause imported assets to be incorrectly transformed. If you've recently added a PostCSS plugin that raised this warning, please contact the package author to fix the issue.
+Security audit report saved to: /home/runner/workspace/security-reports/security-audit-2025-11-15-be996d36-42b9-4172-a3a2-aeaeaa496a07.json
+⚠️  CRITICAL SECURITY ISSUES DETECTED - IMMEDIATE ACTION REQUIRED ⚠️
+Security audit scheduled for 3 AM (in 545 minutes)
+5:54:54 PM [express] POST /api/auth/logout 200 in 36ms
+5:55:10 PM [express] POST /api/auth/logout 200 in 153ms

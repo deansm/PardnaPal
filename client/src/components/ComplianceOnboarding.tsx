@@ -45,16 +45,12 @@ export default function ComplianceOnboarding({ onComplete }: { onComplete: () =>
     },
   });
 
-  const handleCancel = async () => {
+  const handleCancel = () => {
     if (confirm("Are you sure you want to cancel? You'll need to complete this setup to use Pardna's financial features. You'll be logged out.")) {
-      try {
-        // Call logout endpoint which will redirect
-        window.location.replace("/api/logout");
-      } catch (error) {
-        console.error("Error during logout:", error);
-        // Fallback: just redirect to homepage
-        window.location.replace("/");
-      }
+      // Redirect to logout endpoint using anchor tag to force browser navigation
+      const anchor = document.createElement('a');
+      anchor.href = '/api/logout';
+      anchor.click();
     }
   };
 
