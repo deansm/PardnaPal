@@ -11,13 +11,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { User, Mail, Save, Shield, Bell } from "lucide-react";
+import { User, Mail, Save, Shield, Bell, MessageSquare } from "lucide-react";
 import type { User as UserType } from "@shared/schema";
 import MemberVerification from "@/components/MemberVerification";
 import { SMSPreferences } from "@/components/SMSPreferences";
 import { TwoFactorSettings } from "@/components/TwoFactorSettings";
 import { DataPrivacySettings } from "@/components/DataPrivacySettings";
 import { ConsentManagement } from "@/components/ConsentManagement";
+import RateAppDialog from "@/components/RateAppDialog";
+import SatisfactionSurveyDialog from "@/components/SatisfactionSurveyDialog";
 import { useLocation } from "wouter";
 
 export default function Settings() {
@@ -110,7 +112,7 @@ export default function Settings() {
           </div>
 
           <Tabs defaultValue="profile" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="profile" data-testid="tab-profile">
                 <User className="h-4 w-4 mr-2" />
                 Profile
@@ -126,6 +128,10 @@ export default function Settings() {
               <TabsTrigger value="security" data-testid="tab-security">
                 <Shield className="h-4 w-4 mr-2" />
                 Security
+              </TabsTrigger>
+              <TabsTrigger value="feedback" data-testid="tab-feedback">
+                <MessageSquare className="h-4 w-4 mr-2" />
+                Feedback
               </TabsTrigger>
             </TabsList>
 
@@ -310,6 +316,63 @@ export default function Settings() {
               </Card>
 
               <TwoFactorSettings />
+            </TabsContent>
+
+            <TabsContent value="feedback" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5" />
+                    Share Your Feedback
+                  </CardTitle>
+                  <CardDescription>
+                    Help us improve Pardna by sharing your experience and suggestions
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-4 p-4 border rounded-lg">
+                      <div className="flex-1">
+                        <h4 className="font-medium mb-1">Rate the App</h4>
+                        <p className="text-sm text-muted-foreground mb-3">
+                          Share your experience with Pardna and help us build a better platform
+                        </p>
+                        <RateAppDialog />
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-4 p-4 border rounded-lg">
+                      <div className="flex-1">
+                        <h4 className="font-medium mb-1">Take a Quick Survey</h4>
+                        <p className="text-sm text-muted-foreground mb-3">
+                          Tell us what you think and what we could do better
+                        </p>
+                        <SatisfactionSurveyDialog />
+                      </div>
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div className="bg-muted/30 p-4 rounded-lg">
+                    <h4 className="font-medium mb-2">Why Your Feedback Matters</h4>
+                    <ul className="text-sm text-muted-foreground space-y-2">
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary">•</span>
+                        <span>Helps us prioritize features and improvements</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary">•</span>
+                        <span>Improves the experience for the entire pardna community</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary">•</span>
+                        <span>Your voice helps shape the future of Pardna</span>
+                      </li>
+                    </ul>
+                  </div>
+                </CardContent>
+              </Card>
             </TabsContent>
           </Tabs>
         </div>
