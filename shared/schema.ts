@@ -852,3 +852,70 @@ export const insertTransactionFeeSchema = createInsertSchema(transactionFees).om
 
 export type InsertTransactionFee = z.infer<typeof insertTransactionFeeSchema>;
 export type TransactionFee = typeof transactionFees.$inferSelect;
+
+// App Ratings - User ratings and reviews for the application
+export const appRatings = pgTable("app_ratings", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  rating: integer("rating").notNull(), // 1-5 stars
+  review: text("review"), // Optional text review
+  category: varchar("category", { length: 50 }), // 'overall', 'features', 'support', 'usability'
+  platform: varchar("platform", { length: 50 }).notNull().default('web'), // 'web', 'ios', 'android'
+  version: varchar("version", { length: 20 }), // App version at time of rating
+  isPublic: boolean("is_public").notNull().default(true),
+  helpfulCount: integer("helpful_count").notNull().default(0), // How many users found this helpful
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("app_ratings_user_idx").on(table.userId),
+  index("app_ratings_rating_idx").on(table.rating),
+  index("app_ratings_created_idx").on(table.createdAt),
+  uniqueIndex("app_ratings_user_unique_idx").on(table.userId), // One rating per user (can be updated)
+]);
+
+export const insertAppRatingSchema = createInsertSchema(appRatings, {
+  rating: z.number().min(1).max(5),
+}).omit({
+  id: true,
+  helpfulCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertAppRating = z.infer<typeof insertAppRatingSchema>;
+export type AppRating = typeof appRatings.$inferSelect;
+
+// User Satisfaction Surveys - NPS and satisfaction tracking
+export const satisfactionSurveys = pgTable("satisfaction_surveys", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  surveyType: varchar("survey_type", { length: 50 }).notNull(), // 'nps', 'satisfaction', 'feature_request'
+  npsScore: integer("nps_score"), // 0-10 for NPS (Net Promoter Score)
+  satisfactionScore: integer("satisfaction_score"), // 1-5 for satisfaction
+  wouldRecommend: boolean("would_recommend"), // Yes/No recommendation
+  feedback: text("feedback"), // Optional detailed feedback
+  featureRequests: text("feature_requests").array(), // List of requested features
+  mostValuableFeature: varchar("most_valuable_feature", { length: 100 }),
+  leastValuableFeature: varchar("least_valuable_feature", { length: 100 }),
+  painPoints: text("pain_points").array(), // List of pain points
+  respondedAt: timestamp("responded_at").defaultNow(),
+  surveyVersion: varchar("survey_version", { length: 20 }).notNull().default('1.0'),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("satisfaction_surveys_user_idx").on(table.userId),
+  index("satisfaction_surveys_type_idx").on(table.surveyType),
+  index("satisfaction_surveys_nps_idx").on(table.npsScore),
+  index("satisfaction_surveys_responded_idx").on(table.respondedAt),
+]);
+
+export const insertSatisfactionSurveySchema = createInsertSchema(satisfactionSurveys, {
+  npsScore: z.number().min(0).max(10).optional(),
+  satisfactionScore: z.number().min(1).max(5).optional(),
+}).omit({
+  id: true,
+  respondedAt: true,
+  createdAt: true,
+});
+
+export type InsertSatisfactionSurvey = z.infer<typeof insertSatisfactionSurveySchema>;
+export type SatisfactionSurvey = typeof satisfactionSurveys.$inferSelect;
