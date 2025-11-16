@@ -6,6 +6,7 @@ import PaymentTimeline from "@/components/PaymentTimeline";
 import NextPayoutWidget from "@/components/NextPayoutWidget";
 import ComplianceOnboarding from "@/components/ComplianceOnboarding";
 import { PlanLimitsBanner } from "@/components/UpgradePrompt";
+import { TwoFactorPromptBanner } from "@/components/TwoFactorPromptBanner";
 import { JamaicanPattern, JamaicanCircle } from "@/components/JamaicanPattern";
 import { Button } from "@/components/ui/button";
 import { Plus, Share2 } from "lucide-react";
@@ -55,6 +56,10 @@ export default function Dashboard() {
     queryKey: ["/api/dashboard/stats"],
   });
 
+  const { data: twoFactorStatus } = useQuery<{ enabled: boolean }>({
+    queryKey: ["/api/user/2fa/status"],
+  });
+
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good morning";
@@ -80,6 +85,9 @@ export default function Dashboard() {
       
       <div className="container mx-auto px-4 py-8 space-y-8 relative z-10">
         <PlanLimitsBanner />
+        {twoFactorStatus && !twoFactorStatus.enabled && (
+          <TwoFactorPromptBanner />
+        )}
         
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
