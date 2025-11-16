@@ -41,6 +41,34 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 
+// Validation schemas for new launch features
+const generateBetaCodesSchema = z.object({
+  count: z.number().int().min(1).max(100).default(1),
+  maxUses: z.number().int().min(1).max(1000).default(1),
+  groupLimit: z.number().int().min(1).max(100).default(3),
+  expiresIn: z.number().int().min(1).max(365).nullable().optional(),
+  notes: z.string().max(500).optional().default(''),
+});
+
+const validateBetaCodeSchema = z.object({
+  code: z.string().min(1).max(50),
+});
+
+const trackReferralSchema = z.object({
+  referralCode: z.string().min(1).max(20),
+  email: z.string().email().optional(),
+});
+
+const updateLocationSchema = z.object({
+  country: z.string().max(100).optional(),
+  region: z.string().max(100).optional(),
+  city: z.string().max(100).optional(),
+  timezone: z.string().max(100).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+  locationShared: z.boolean().optional(),
+});
+
 // Initialize Stripe if configured
 const stripe = process.env.STRIPE_SECRET_KEY 
   ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-10-29.clover" })
@@ -2571,7 +2599,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/admin/beta/generate-codes', isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { count = 1, maxUses = 1, groupLimit = 3, expiresIn = null, notes = '' } = req.body;
+      
+      // Validate request body
+      const validatedData = generateBetaCodesSchema.parse(req.body);
+      const { count, maxUses, groupLimit, expiresIn, notes } = validatedData;
       
       const codes = [];
       for (let i = 0; i < count; i++) {
@@ -2586,7 +2617,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             maxUses,
             groupLimit,
             expiresAt,
-            notes,
+            notes: notes || null,
           })
           .returning();
         
@@ -2595,6 +2626,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ codes, count: codes.length });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Invalid request data', errors: error.errors });
+      }
       console.error('Error generating beta codes:', error);
       res.status(500).json({ message: 'Failed to generate beta codes' });
     }
@@ -2604,11 +2638,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/beta/validate-code', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { code } = req.body;
       
-      if (!code) {
-        return res.status(400).json({ message: 'Code is required' });
-      }
+      // Validate request body
+      const validatedData = validateBetaCodeSchema.parse(req.body);
+      const { code } = validatedData;
       
       // Check if user already redeemed a code
       const existingRedemption = await db
@@ -2678,6 +2711,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         groupLimit: betaCode.groupLimit
       });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Invalid request data', errors: error.errors });
+      }
       console.error('Error validating beta code:', error);
       res.status(500).json({ message: 'Failed to validate beta code' });
     }
@@ -2771,11 +2807,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Track referral (called when someone uses a referral link)
   app.post('/api/referrals/track', async (req, res) => {
     try {
-      const { referralCode, email } = req.body;
-      
-      if (!referralCode) {
-        return res.status(400).json({ message: 'Referral code is required' });
-      }
+      // Validate request body
+      const validatedData = trackReferralSchema.parse(req.body);
+      const { referralCode, email } = validatedData;
       
       // Find the referrer
       const [referrer] = await db
@@ -2801,6 +2835,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ message: 'Referral tracked', referralId: referral.id });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Invalid request data', errors: error.errors });
+      }
       console.error('Error tracking referral:', error);
       res.status(500).json({ message: 'Failed to track referral' });
     }
@@ -2870,17 +2907,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/profile/location', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { country, region, city, timezone, latitude, longitude, locationShared } = req.body;
+      
+      // Validate request body
+      const validatedData = updateLocationSchema.parse(req.body);
+      const { country, region, city, timezone, latitude, longitude, locationShared } = validatedData;
       
       await db
         .update(users)
         .set({
-          country,
-          region,
-          city,
-          timezone,
-          latitude: latitude?.toString(),
-          longitude: longitude?.toString(),
+          country: country || null,
+          region: region || null,
+          city: city || null,
+          timezone: timezone || null,
+          latitude: latitude ? latitude.toString() : null,
+          longitude: longitude ? longitude.toString() : null,
           locationShared: locationShared ?? true,
           updatedAt: new Date(),
         })
@@ -2888,6 +2928,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ message: 'Location updated successfully' });
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: 'Invalid request data', errors: error.errors });
+      }
       console.error('Error updating location:', error);
       res.status(500).json({ message: 'Failed to update location' });
     }
