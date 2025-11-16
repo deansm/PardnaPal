@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, AlertCircle, Sparkles, CheckCircle } from "lucide-react";
+import { Loader2, AlertCircle, Sparkles, CheckCircle, LogOut } from "lucide-react";
 
 const betaCodeSchema = z.object({
   code: z.string().min(1, "Beta code is required").toUpperCase(),
@@ -73,6 +73,18 @@ export function BetaSignup({ open }: BetaSignupProps) {
   const onSubmit = (data: BetaCodeFormValues) => {
     setError(null);
     redeemCodeMutation.mutate(data);
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await fetch("/api/auth/signout", {
+        method: "POST",
+        credentials: "include",
+      });
+      window.location.href = "/";
+    } catch (error) {
+      console.error("Sign out failed:", error);
+    }
   };
 
   return (
@@ -142,6 +154,18 @@ export function BetaSignup({ open }: BetaSignupProps) {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 )}
                 {success ? "Success!" : "Redeem Beta Code"}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={handleSignOut}
+                disabled={redeemCodeMutation.isPending || success}
+                data-testid="button-sign-out"
+              >
+                <LogOut className="mr-2 h-4 w-4" />
+                Sign Out
               </Button>
               
               <p className="text-sm text-muted-foreground text-center mt-2">
