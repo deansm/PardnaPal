@@ -132,6 +132,14 @@ export const groups = pgTable("groups", {
   payoutMethod: varchar("payout_method", { length: 50 }).notNull().default('fixed'), // 'fixed', 'random', 'bidding'
   rotateBanker: boolean("rotate_banker").notNull().default(false), // Whether to rotate banker role each cycle
   status: varchar("status", { length: 50 }).notNull().default('active'), // 'active', 'completed', 'cancelled'
+  // Late Payment Consequences Configuration
+  latePaymentEnabled: boolean("late_payment_enabled").default(true),
+  lateFeeType: varchar("late_fee_type", { length: 50 }).default('none'), // 'none', 'flat', 'percentage'
+  lateFeeAmount: decimal("late_fee_amount", { precision: 10, scale: 2 }).default('0'),
+  lateFeePercentage: decimal("late_fee_percentage", { precision: 5, scale: 2 }).default('0'),
+  gracePeriodDays: integer("grace_period_days").default(0), // Days before late fees apply
+  maxStrikesAllowed: integer("max_strikes_allowed").default(3), // Number of late payments before removal
+  autoRemoveOnMaxStrikes: boolean("auto_remove_on_max_strikes").default(false),
   createdById: varchar("created_by_id").notNull().references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -180,14 +188,27 @@ export const payments = pgTable("payments", {
   dueDate: timestamp("due_date").notNull(),
   paidDate: timestamp("paid_date"),
   status: varchar("status", { length: 50 }).notNull().default('pending'), // 'paid', 'pending', 'late'
-  paymentMethod: varchar("payment_method", { length: 100 }),
+  paymentMethod: varchar("payment_method", { length: 100 }), // 'stripe', 'paypal', 'venmo', 'cashapp', 'zelle', 'bank_transfer', 'manual'
+  // Late Payment Tracking
+  lateFeeApplied: decimal("late_fee_applied", { precision: 10, scale: 2 }).default('0'),
+  daysLate: integer("days_late").default(0),
+  strikeIssued: boolean("strike_issued").default(false),
+  // Payment Receipt
+  receiptUrl: varchar("receipt_url", { length: 500 }),
+  receiptSentAt: timestamp("receipt_sent_at"),
+  // External Payment IDs
+  stripePaymentId: varchar("stripe_payment_id", { length: 255 }),
+  paypalTransactionId: varchar("paypal_transaction_id", { length: 255 }),
+  externalTransactionId: varchar("external_transaction_id", { length: 255 }), // For other payment methods
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 export const updatePaymentSchema = insertPaymentSchema.partial().omit({
@@ -198,6 +219,35 @@ export const updatePaymentSchema = insertPaymentSchema.partial().omit({
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type UpdatePayment = z.infer<typeof updatePaymentSchema>;
 export type Payment = typeof payments.$inferSelect;
+
+// Payment Receipts table - For tracking payment receipt generation and delivery
+export const paymentReceipts = pgTable("payment_receipts", {
+  id: serial("id").primaryKey(),
+  paymentId: integer("payment_id").notNull().references(() => payments.id, { onDelete: 'cascade' }),
+  groupId: integer("group_id").notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  memberId: integer("member_id").notNull().references(() => groupMembers.id, { onDelete: 'cascade' }),
+  receiptNumber: varchar("receipt_number", { length: 50 }).notNull().unique(), // e.g., "RCP-2025-001234"
+  receiptUrl: varchar("receipt_url", { length: 500 }), // URL to PDF receipt
+  pdfGenerated: boolean("pdf_generated").default(false),
+  emailSent: boolean("email_sent").default(false),
+  emailSentAt: timestamp("email_sent_at"),
+  emailTo: varchar("email_to", { length: 255 }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  lateFee: decimal("late_fee", { precision: 10, scale: 2 }).default('0'),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: varchar("payment_method", { length: 100 }),
+  transactionId: varchar("transaction_id", { length: 255 }),
+  paidDate: timestamp("paid_date").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPaymentReceiptSchema = createInsertSchema(paymentReceipts).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPaymentReceipt = z.infer<typeof insertPaymentReceiptSchema>;
+export type PaymentReceipt = typeof paymentReceipts.$inferSelect;
 
 // Payout schedule table
 export const payouts = pgTable("payouts", {
