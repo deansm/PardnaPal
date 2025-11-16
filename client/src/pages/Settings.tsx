@@ -11,7 +11,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { User, Mail, Save, Shield, Bell, MessageSquare } from "lucide-react";
+import { User, Mail, Save, Shield, Bell, MessageSquare, Gift } from "lucide-react";
 import type { User as UserType } from "@shared/schema";
 import MemberVerification from "@/components/MemberVerification";
 import { SMSPreferences } from "@/components/SMSPreferences";
@@ -20,6 +20,7 @@ import { DataPrivacySettings } from "@/components/DataPrivacySettings";
 import { ConsentManagement } from "@/components/ConsentManagement";
 import RateAppDialog from "@/components/RateAppDialog";
 import SatisfactionSurveyDialog from "@/components/SatisfactionSurveyDialog";
+import { ReferralDashboard } from "@/components/ReferralDashboard";
 import { useLocation } from "wouter";
 
 export default function Settings() {
@@ -112,10 +113,14 @@ export default function Settings() {
           </div>
 
           <Tabs defaultValue="profile" className="w-full">
-            <TabsList className="grid w-full grid-cols-5">
+            <TabsList className="grid w-full grid-cols-6">
               <TabsTrigger value="profile" data-testid="tab-profile">
                 <User className="h-4 w-4 mr-2" />
                 Profile
+              </TabsTrigger>
+              <TabsTrigger value="growth" data-testid="tab-growth">
+                <Gift className="h-4 w-4 mr-2" />
+                Growth
               </TabsTrigger>
               <TabsTrigger value="notifications" data-testid="tab-notifications">
                 <Bell className="h-4 w-4 mr-2" />
@@ -254,6 +259,10 @@ export default function Settings() {
                   </div>
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="growth" className="space-y-6">
+              <ReferralDashboard />
             </TabsContent>
 
             <TabsContent value="notifications" className="space-y-6">

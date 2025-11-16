@@ -20,11 +20,12 @@ import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import Pricing from "@/pages/Pricing";
 import AdminDashboard from "@/pages/AdminDashboard";
 import NotFound from "@/pages/not-found";
+import { BetaSignup } from "@/components/BetaSignup";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
 
 function ProtectedRoute({ component: Component, ...rest }: any) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
   useEffect(() => {
@@ -39,6 +40,13 @@ function ProtectedRoute({ component: Component, ...rest }: any) {
 
   if (!isAuthenticated) {
     return null;
+  }
+
+  // Show beta signup modal if user is not a beta user - block access entirely
+  const needsBetaAccess = !user?.isBetaUser;
+
+  if (needsBetaAccess) {
+    return <BetaSignup open={true} />;
   }
 
   return <Component {...rest} />;
