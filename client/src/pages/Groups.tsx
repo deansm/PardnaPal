@@ -2,12 +2,13 @@ import Navbar from "@/components/Navbar";
 import GroupCard from "@/components/GroupCard";
 import ExportButton from "@/components/ExportButton";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, Share2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { Group } from "@shared/schema";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SocialShareDialog } from "@/components/SocialShareDialog";
 import { useState } from "react";
 
 export default function Groups() {
@@ -40,6 +41,17 @@ export default function Groups() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <SocialShareDialog
+              trigger={
+                <Button variant="outline" className="gap-2" data-testid="button-share-pardna">
+                  <Share2 className="h-4 w-4" />
+                  <span className="hidden sm:inline">Share</span>
+                </Button>
+              }
+              title="Check out Pardna!"
+              message="I'm using Pardna to manage my pardna groups. It's a great way to save money together! Join me!"
+              url={window.location.origin}
+            />
             {groups.length > 0 && (
               <ExportButton
                 type="groups"
