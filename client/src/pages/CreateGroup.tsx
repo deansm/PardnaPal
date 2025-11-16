@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
@@ -14,16 +15,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowRight, ArrowLeft, Check } from "lucide-react";
+import { ArrowRight, ArrowLeft, Check, AlertCircle, Sparkles } from "lucide-react";
 import { useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
 export default function CreateGroup() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [formData, setFormData] = useState({
@@ -37,6 +40,16 @@ export default function CreateGroup() {
     payoutMethod: "fixed",
     rotateBanker: false,
   });
+
+  // Query user's groups to check against limit
+  const { data: userGroups } = useQuery({
+    queryKey: ["/api/groups"],
+  });
+
+  const groupCreationLimit = user?.groupCreationLimit || 0;
+  const currentGroupCount = (userGroups as any)?.length || 0;
+  const hasReachedLimit = currentGroupCount >= groupCreationLimit;
+  const isNearLimit = groupCreationLimit > 0 && currentGroupCount >= groupCreationLimit - 1;
 
   const createGroupMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
@@ -127,6 +140,16 @@ export default function CreateGroup() {
   };
 
   const handleSubmit = () => {
+    // Check group creation limit
+    if (hasReachedLimit) {
+      toast({
+        title: "Group Creation Limit Reached",
+        description: `You've reached your limit of ${groupCreationLimit} groups. Upgrade to create more.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
     const trimmedName = formData.name.trim();
     if (!trimmedName || !formData.memberCount || !formData.contributionAmount || !formData.frequency || !formData.startDate) {
       toast({
@@ -202,6 +225,24 @@ export default function CreateGroup() {
               Set up your savings circle in a few simple steps
             </p>
           </div>
+
+          {hasReachedLimit && (
+            <Alert variant="destructive" data-testid="alert-group-limit-reached">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                You've reached your limit of {groupCreationLimit} groups. To create more groups, please upgrade your account.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {!hasReachedLimit && isNearLimit && (
+            <Alert data-testid="alert-near-limit">
+              <Sparkles className="h-4 w-4" />
+              <AlertDescription>
+                You're using {currentGroupCount} of {groupCreationLimit} available group slots. Upgrade to create unlimited groups!
+              </AlertDescription>
+            </Alert>
+          )}
 
           <div className="flex justify-between mb-8 px-2">
             {steps.map((s) => (
@@ -530,7 +571,7 @@ export default function CreateGroup() {
                     onClick={handleSubmit} 
                     className="gap-2" 
                     data-testid="button-create-group"
-                    disabled={createGroupMutation.isPending || !agreementAccepted}
+                    disabled={createGroupMutation.isPending || !agreementAccepted || hasReachedLimit}
                   >
                     <Check className="h-4 w-4" />
                     {createGroupMutation.isPending ? "Creating..." : "Create Group"}
