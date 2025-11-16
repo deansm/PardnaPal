@@ -88,7 +88,11 @@ export function BetaSignup({ open }: BetaSignupProps) {
   };
 
   return (
-    <Dialog open={open} modal>
+    <Dialog open={open} onOpenChange={(isOpen) => {
+      if (!isOpen) {
+        handleSignOut();
+      }
+    }} modal>
       <DialogContent 
         className="sm:max-w-[500px]" 
         data-testid="dialog-beta-signup"
