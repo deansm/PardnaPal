@@ -21,6 +21,8 @@ import {
   subscriptionPlans,
   userSubscriptions,
   transactionFees,
+  appRatings,
+  satisfactionSurveys,
   type User,
   type UpsertUser,
   type Group,
@@ -202,6 +204,45 @@ export interface IStorage {
   getTransactionFeesByUserId(userId: string): Promise<TransactionFee[]>;
   getTransactionFeesByGroupId(groupId: number): Promise<TransactionFee[]>;
   getTotalFeesCollected(): Promise<string>; // Returns decimal as string
+  
+  // Analytics operations
+  getPlatformAnalytics(): Promise<{
+    totalUsers: number;
+    newUsers30d: number;
+    activeUsers30d: number;
+    retentionRate: number;
+    activeGroups: number;
+    completedGroups: number;
+    totalGroups: number;
+    groupCompletionRate: number;
+    totalPayments: number;
+    completedPayments: number;
+    pendingPayments: number;
+    latePayments: number;
+    paymentCompletionRate: number;
+    onTimePaymentRate: number;
+  }>;
+  
+  getRatingAnalytics(): Promise<{
+    averageRating: number;
+    totalRatings: number;
+    ratingDistribution: { 5: number; 4: number; 3: number; 2: number; 1: number; };
+    recentReviews: Array<{ id: number; rating: number; review: string | null; createdAt: string; }>;
+  }>;
+  
+  getSatisfactionAnalytics(): Promise<{
+    totalResponses: number;
+    averageNPS: number;
+    npsScore: number;
+    averageSatisfaction: number;
+    recommendationRate: number;
+    topFeatureRequests: Array<{ feature: string; count: number }>;
+    commonPainPoints: Array<{ painPoint: string; count: number }>;
+  }>;
+  
+  getUserRating(userId: string): Promise<any>;
+  createAppRating(rating: any): Promise<any>;
+  createSatisfactionSurvey(survey: any): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -997,6 +1038,217 @@ export class DatabaseStorage implements IStorage {
     
     const total = result.reduce((sum, fee) => sum + parseFloat(fee.feeAmount.toString()), 0);
     return total.toString();
+  }
+
+  // Analytics operations
+  async getPlatformAnalytics() {
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+    const ninetyDaysAgo = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+    
+    // Total and recent users
+    const allUsers = await db.select().from(users);
+    const totalUsers = allUsers.length;
+    const newUsers30d = allUsers.filter(u => u.createdAt && new Date(u.createdAt) >= thirtyDaysAgo).length;
+    
+    // Active users - get all members who joined recently (deduplicated by userId)
+    const recentMembersList = await db.select().from(groupMembers)
+      .where(gte(groupMembers.joinedAt, thirtyDaysAgo));
+    
+    // Get all recent payments with their member info
+    const recentPaymentsList = await db
+      .select({
+        userId: groupMembers.userId
+      })
+      .from(payments)
+      .innerJoin(groupMembers, eq(payments.memberId, groupMembers.id))
+      .where(gte(payments.createdAt, thirtyDaysAgo));
+    
+    // Deduplicate by userId to avoid counting users multiple times
+    const activeUserIds = new Set<string>();
+    recentMembersList.forEach(m => { if (m.userId) activeUserIds.add(m.userId); });
+    recentPaymentsList.forEach(p => { if (p.userId) activeUserIds.add(p.userId); });
+    const activeUsers30d = activeUserIds.size;
+    
+    // Cohort retention rate: users from 60-90 days ago who are still active
+    const cohortUsers = allUsers.filter(u => 
+      u.createdAt && 
+      new Date(u.createdAt) >= ninetyDaysAgo && 
+      new Date(u.createdAt) < sixtyDaysAgo
+    );
+    const cohortUserIds = cohortUsers.map(u => u.id);
+    const retainedUsers = cohortUserIds.filter(id => activeUserIds.has(id));
+    const retentionRate = cohortUserIds.length > 0 ? (retainedUsers.length / cohortUserIds.length * 100) : 0;
+    
+    // Groups stats
+    const allGroups = await db.select().from(groups);
+    const totalGroups = allGroups.length;
+    const activeGroups = allGroups.filter(g => g.status === 'active').length;
+    const completedGroups = allGroups.filter(g => g.status === 'completed').length;
+    const groupCompletionRate = totalGroups > 0 ? (completedGroups / totalGroups * 100) : 0;
+    
+    // Payment stats
+    const allPayments = await db.select().from(payments);
+    const totalPayments = allPayments.length;
+    const completedPayments = allPayments.filter(p => p.status === 'completed').length;
+    const pendingPayments = allPayments.filter(p => p.status === 'pending').length;
+    const latePayments = allPayments.filter(p => p.status === 'late').length;
+    const paymentCompletionRate = totalPayments > 0 ? (completedPayments / totalPayments * 100) : 0;
+    
+    // On-time payment rate
+    const onTimePayments = allPayments.filter(p => 
+      p.status === 'completed' && 
+      p.paidDate && 
+      new Date(p.paidDate) <= new Date(p.dueDate)
+    ).length;
+    const onTimePaymentRate = totalPayments > 0 ? (onTimePayments / totalPayments * 100) : 0;
+    
+    return {
+      totalUsers,
+      newUsers30d,
+      activeUsers30d,
+      retentionRate: parseFloat(retentionRate.toFixed(1)),
+      activeGroups,
+      completedGroups,
+      totalGroups,
+      groupCompletionRate: parseFloat(groupCompletionRate.toFixed(1)),
+      totalPayments,
+      completedPayments,
+      pendingPayments,
+      latePayments,
+      paymentCompletionRate: parseFloat(paymentCompletionRate.toFixed(1)),
+      onTimePaymentRate: parseFloat(onTimePaymentRate.toFixed(1))
+    };
+  }
+
+  async getRatingAnalytics() {
+    const ratings = await db.select().from(appRatings).orderBy(desc(appRatings.createdAt));
+    
+    const totalRatings = ratings.length;
+    const averageRating = totalRatings > 0 
+      ? ratings.reduce((sum, r) => sum + r.rating, 0) / totalRatings 
+      : 0;
+    
+    const ratingDistribution = {
+      5: ratings.filter(r => r.rating === 5).length,
+      4: ratings.filter(r => r.rating === 4).length,
+      3: ratings.filter(r => r.rating === 3).length,
+      2: ratings.filter(r => r.rating === 2).length,
+      1: ratings.filter(r => r.rating === 1).length
+    };
+    
+    const recentReviews = ratings
+      .filter(r => r.review !== null && r.createdAt !== null)
+      .slice(0, 10)
+      .map(r => ({
+        id: r.id,
+        rating: r.rating,
+        review: r.review,
+        createdAt: r.createdAt ? r.createdAt.toISOString() : new Date().toISOString()
+      }));
+    
+    return {
+      averageRating: parseFloat(averageRating.toFixed(2)),
+      totalRatings,
+      ratingDistribution,
+      recentReviews
+    };
+  }
+
+  async getSatisfactionAnalytics() {
+    const surveys = await db.select().from(satisfactionSurveys).orderBy(desc(satisfactionSurveys.createdAt));
+    
+    const totalResponses = surveys.length;
+    
+    // Calculate average NPS score
+    const averageNPS = totalResponses > 0
+      ? surveys.reduce((sum, s) => sum + (s.npsScore || 0), 0) / totalResponses
+      : 0;
+    
+    // Calculate NPS (promoters 9-10, passives 7-8, detractors 0-6)
+    const promoters = surveys.filter(s => (s.npsScore || 0) >= 9).length;
+    const detractors = surveys.filter(s => (s.npsScore || 0) <= 6).length;
+    const npsScore = totalResponses > 0 
+      ? ((promoters - detractors) / totalResponses * 100) 
+      : 0;
+    
+    // Recommendation rate
+    const wouldRecommend = surveys.filter(s => s.wouldRecommend === true).length;
+    const recommendationRate = totalResponses > 0 ? (wouldRecommend / totalResponses * 100) : 0;
+    
+    // Average satisfaction (0-10 scale)
+    const averageSatisfaction = averageNPS;
+    
+    // Simple feature requests and pain points (would need more sophisticated text analysis in production)
+    const topFeatureRequests: Array<{ feature: string; count: number }> = [];
+    const commonPainPoints: Array<{ painPoint: string; count: number }> = [];
+    
+    return {
+      totalResponses,
+      averageNPS: parseFloat(averageNPS.toFixed(2)),
+      npsScore: parseFloat(npsScore.toFixed(1)),
+      averageSatisfaction: parseFloat(averageSatisfaction.toFixed(2)),
+      recommendationRate: parseFloat(recommendationRate.toFixed(1)),
+      topFeatureRequests,
+      commonPainPoints
+    };
+  }
+
+  async getUserRating(userId: string) {
+    const [rating] = await db
+      .select()
+      .from(appRatings)
+      .where(eq(appRatings.userId, userId))
+      .orderBy(desc(appRatings.createdAt))
+      .limit(1);
+    return rating || null;
+  }
+
+  async createAppRating(ratingData: any) {
+    // Check if user already has a rating
+    const existing = await this.getUserRating(ratingData.userId);
+    
+    if (existing) {
+      // Update existing rating
+      const [updated] = await db
+        .update(appRatings)
+        .set({
+          rating: ratingData.rating,
+          review: ratingData.review || null,
+          platform: ratingData.platform || 'web',
+          createdAt: new Date() // Update timestamp
+        })
+        .where(eq(appRatings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      // Create new rating
+      const [rating] = await db
+        .insert(appRatings)
+        .values({
+          userId: ratingData.userId,
+          rating: ratingData.rating,
+          review: ratingData.review || null,
+          platform: ratingData.platform || 'web'
+        })
+        .returning();
+      return rating;
+    }
+  }
+
+  async createSatisfactionSurvey(surveyData: any) {
+    const [survey] = await db
+      .insert(satisfactionSurveys)
+      .values({
+        userId: surveyData.userId,
+        surveyType: surveyData.surveyType || 'nps',
+        npsScore: surveyData.npsScore || null,
+        wouldRecommend: surveyData.wouldRecommend || null,
+        feedback: surveyData.feedback || null
+      })
+      .returning();
+    return survey;
   }
 }
 

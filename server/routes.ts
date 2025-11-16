@@ -2344,111 +2344,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Platform Analytics Endpoint - Registration, Retention, Active Groups, Payment Completion
   app.get('/api/admin/platform-analytics', isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      // User Registration & Retention Analytics
-      const now = new Date();
-      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
-      const ninetyDaysAgo = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-      
-      // Total users
-      const totalUsers = await db.select({ count: sql<number>`count(*)` }).from(users);
-      const totalUserCount = Number(totalUsers[0]?.count || 0);
-      
-      // New registrations (last 30 days)
-      const newUsers30d = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(users)
-        .where(sql`${users.createdAt} >= ${thirtyDaysAgo}`);
-      const newUserCount30d = Number(newUsers30d[0]?.count || 0);
-      
-      // Active users (made a payment or joined a group in last 30 days)
-      const activeUsers30d = await db
-        .selectDistinct({ userId: groupMembers.userId })
-        .from(groupMembers)
-        .where(sql`${groupMembers.joinedAt} >= ${thirtyDaysAgo}`);
-      
-      const activePayments30d = await db
-        .selectDistinct({ userId: groupMembers.userId })
-        .from(payments)
-        .innerJoin(groupMembers, eq(payments.memberId, groupMembers.id))
-        .where(sql`${payments.createdAt} >= ${thirtyDaysAgo}`);
-      
-      const uniqueActiveUsers = new Set([
-        ...activeUsers30d.map(u => u.userId),
-        ...activePayments30d.map(p => p.userId)
-      ]);
-      const activeUserCount = uniqueActiveUsers.size;
-      
-      // Retention rate (% of users from 60-90 days ago who are still active)
-      const cohortUsers = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(sql`${users.createdAt} >= ${ninetyDaysAgo} AND ${users.createdAt} < ${sixtyDaysAgo}`);
-      
-      const cohortIds = cohortUsers.map(u => u.id);
-      const retainedCount = cohortIds.filter(id => uniqueActiveUsers.has(id)).length;
-      const retentionRate = cohortIds.length > 0 ? (retainedCount / cohortIds.length) * 100 : 0;
-      
-      // Active Groups Analytics
-      const activeGroups = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(groups)
-        .where(eq(groups.status, 'active'));
-      const activeGroupCount = Number(activeGroups[0]?.count || 0);
-      
-      const completedGroups = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(groups)
-        .where(eq(groups.status, 'completed'));
-      const completedGroupCount = Number(completedGroups[0]?.count || 0);
-      
-      const totalGroups = await db.select({ count: sql<number>`count(*)` }).from(groups);
-      const totalGroupCount = Number(totalGroups[0]?.count || 0);
-      
-      // Group completion rate
-      const groupCompletionRate = totalGroupCount > 0 
-        ? (completedGroupCount / totalGroupCount) * 100 
-        : 0;
-      
-      // Payment Completion Analytics
-      const allPayments = await db.select().from(payments);
-      const totalPayments = allPayments.length;
-      const completedPayments = allPayments.filter(p => p.status === 'completed').length;
-      const pendingPayments = allPayments.filter(p => p.status === 'pending').length;
-      const latePayments = allPayments.filter(p => p.status === 'late').length;
-      
-      const paymentCompletionRate = totalPayments > 0 
-        ? (completedPayments / totalPayments) * 100 
-        : 0;
-      
-      // On-time Payment Percentage (from member metrics)
-      const allMetrics = await db.select().from(memberMetrics);
-      const totalTrackedPayments = allMetrics.reduce((sum, m) => sum + (m.totalPayments || 0), 0);
-      const totalOnTimePayments = allMetrics.reduce((sum, m) => sum + (m.onTimePayments || 0), 0);
-      const onTimePaymentRate = totalTrackedPayments > 0 
-        ? (totalOnTimePayments / totalTrackedPayments) * 100 
-        : 0;
+      const stats = await storage.getPlatformAnalytics();
       
       res.json({
-        // User metrics
-        totalUsers: totalUserCount,
-        newUsers30d: newUserCount30d,
-        activeUsers30d: activeUserCount,
-        retentionRate: retentionRate.toFixed(1),
-        
-        // Group metrics
-        activeGroups: activeGroupCount,
-        completedGroups: completedGroupCount,
-        totalGroups: totalGroupCount,
-        groupCompletionRate: groupCompletionRate.toFixed(1),
-        
-        // Payment metrics
-        totalPayments,
-        completedPayments,
-        pendingPayments,
-        latePayments,
-        paymentCompletionRate: paymentCompletionRate.toFixed(1),
-        onTimePaymentRate: onTimePaymentRate.toFixed(1),
+        totalUsers: stats.totalUsers,
+        newUsers30d: stats.newUsers30d,
+        activeUsers30d: stats.activeUsers30d,
+        retentionRate: stats.retentionRate.toFixed(1),
+        activeGroups: stats.activeGroups,
+        completedGroups: stats.completedGroups,
+        totalGroups: stats.totalGroups,
+        groupCompletionRate: stats.groupCompletionRate.toFixed(1),
+        totalPayments: stats.totalPayments,
+        completedPayments: stats.completedPayments,
+        pendingPayments: stats.pendingPayments,
+        latePayments: stats.latePayments,
+        paymentCompletionRate: stats.paymentCompletionRate.toFixed(1),
+        onTimePaymentRate: stats.onTimePaymentRate.toFixed(1),
       });
     } catch (error) {
       console.error('Error fetching platform analytics:', error);
@@ -2459,47 +2371,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // App Rating Analytics Endpoint
   app.get('/api/admin/rating-analytics', isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const ratings = await db.select().from(appRatings);
-      
-      if (ratings.length === 0) {
-        return res.json({
-          averageRating: 0,
-          totalRatings: 0,
-          ratingDistribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
-          recentReviews: [],
-        });
-      }
-      
-      const totalRatings = ratings.length;
-      const sumRatings = ratings.reduce((sum, r) => sum + r.rating, 0);
-      const averageRating = sumRatings / totalRatings;
-      
-      const distribution = ratings.reduce((acc, r) => {
-        acc[r.rating] = (acc[r.rating] || 0) + 1;
-        return acc;
-      }, {} as Record<number, number>);
-      
-      const recent = ratings
-        .sort((a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime())
-        .slice(0, 10)
-        .map(r => ({
-          id: r.id,
-          rating: r.rating,
-          review: r.review,
-          createdAt: r.createdAt,
-        }));
+      const stats = await storage.getRatingAnalytics();
       
       res.json({
-        averageRating: averageRating.toFixed(2),
-        totalRatings,
-        ratingDistribution: {
-          5: distribution[5] || 0,
-          4: distribution[4] || 0,
-          3: distribution[3] || 0,
-          2: distribution[2] || 0,
-          1: distribution[1] || 0,
-        },
-        recentReviews: recent,
+        averageRating: stats.averageRating.toFixed(2),
+        totalRatings: stats.totalRatings,
+        ratingDistribution: stats.ratingDistribution,
+        recentReviews: stats.recentReviews,
       });
     } catch (error) {
       console.error('Error fetching rating analytics:', error);
@@ -2510,89 +2388,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Satisfaction Survey Analytics Endpoint
   app.get('/api/admin/satisfaction-analytics', isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const surveys = await db.select().from(satisfactionSurveys);
-      
-      if (surveys.length === 0) {
-        return res.json({
-          totalResponses: 0,
-          averageNPS: 0,
-          npsScore: 0,
-          averageSatisfaction: 0,
-          recommendationRate: 0,
-          topFeatureRequests: [],
-          commonPainPoints: [],
-        });
-      }
-      
-      const totalResponses = surveys.length;
-      
-      // Calculate NPS (Net Promoter Score)
-      const npsResponses = surveys.filter(s => s.npsScore !== null);
-      const promoters = npsResponses.filter(s => s.npsScore! >= 9).length;
-      const detractors = npsResponses.filter(s => s.npsScore! <= 6).length;
-      const npsScore = npsResponses.length > 0 
-        ? ((promoters - detractors) / npsResponses.length) * 100 
-        : 0;
-      
-      const avgNPS = npsResponses.length > 0
-        ? npsResponses.reduce((sum, s) => sum + (s.npsScore || 0), 0) / npsResponses.length
-        : 0;
-      
-      // Average satisfaction
-      const satResponses = surveys.filter(s => s.satisfactionScore !== null);
-      const avgSatisfaction = satResponses.length > 0
-        ? satResponses.reduce((sum, s) => sum + (s.satisfactionScore || 0), 0) / satResponses.length
-        : 0;
-      
-      // Recommendation rate
-      const recommendResponses = surveys.filter(s => s.wouldRecommend !== null);
-      const wouldRecommendCount = recommendResponses.filter(s => s.wouldRecommend === true).length;
-      const recommendationRate = recommendResponses.length > 0
-        ? (wouldRecommendCount / recommendResponses.length) * 100
-        : 0;
-      
-      // Feature requests frequency
-      const featureRequestsFlat = surveys
-        .filter(s => s.featureRequests && s.featureRequests.length > 0)
-        .flatMap(s => s.featureRequests);
-      
-      const featureFrequency = featureRequestsFlat.reduce((acc, feature) => {
-        if (feature) {
-          acc[feature] = (acc[feature] || 0) + 1;
-        }
-        return acc;
-      }, {} as Record<string, number>);
-      
-      const topFeatures = Object.entries(featureFrequency)
-        .sort(([,a], [,b]) => b - a)
-        .slice(0, 5)
-        .map(([feature, count]) => ({ feature, count }));
-      
-      // Pain points frequency
-      const painPointsFlat = surveys
-        .filter(s => s.painPoints && s.painPoints.length > 0)
-        .flatMap(s => s.painPoints);
-      
-      const painPointFrequency = painPointsFlat.reduce((acc, pain) => {
-        if (pain) {
-          acc[pain] = (acc[pain] || 0) + 1;
-        }
-        return acc;
-      }, {} as Record<string, number>);
-      
-      const commonPains = Object.entries(painPointFrequency)
-        .sort(([,a], [,b]) => b - a)
-        .slice(0, 5)
-        .map(([painPoint, count]) => ({ painPoint, count }));
+      const stats = await storage.getSatisfactionAnalytics();
       
       res.json({
-        totalResponses,
-        averageNPS: avgNPS.toFixed(1),
-        npsScore: npsScore.toFixed(1),
-        averageSatisfaction: avgSatisfaction.toFixed(1),
-        recommendationRate: recommendationRate.toFixed(1),
-        topFeatureRequests: topFeatures,
-        commonPainPoints: commonPains,
+        totalResponses: stats.totalResponses,
+        averageNPS: stats.averageNPS.toFixed(1),
+        npsScore: stats.npsScore.toFixed(1),
+        averageSatisfaction: stats.averageSatisfaction.toFixed(1),
+        recommendationRate: stats.recommendationRate.toFixed(1),
+        topFeatureRequests: stats.topFeatureRequests,
+        commonPainPoints: stats.commonPainPoints,
       });
     } catch (error) {
       console.error('Error fetching satisfaction analytics:', error);

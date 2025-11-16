@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -39,13 +39,13 @@ export default function RateAppDialog({ trigger }: RateAppDialogProps) {
     enabled: open,
   });
 
-  // Set existing values when dialog opens
-  useState(() => {
+  // Set existing values when data is loaded
+  useEffect(() => {
     if (existingRating) {
       setRating(existingRating.rating);
       setReview(existingRating.review || "");
     }
-  });
+  }, [existingRating]);
 
   const submitRatingMutation = useMutation({
     mutationFn: async (data: { rating: number; review?: string }) => {
