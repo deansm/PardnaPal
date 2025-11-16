@@ -2919,8 +2919,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           region: region || null,
           city: city || null,
           timezone: timezone || null,
-          latitude: latitude ? latitude.toString() : null,
-          longitude: longitude ? longitude.toString() : null,
+          latitude: latitude !== undefined && latitude !== null ? latitude.toString() : null,
+          longitude: longitude !== undefined && longitude !== null ? longitude.toString() : null,
           locationShared: locationShared ?? true,
           updatedAt: new Date(),
         })
