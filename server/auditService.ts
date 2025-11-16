@@ -191,7 +191,7 @@ export class AuditService {
         userAgent: currentLog.userAgent,
         requestId: currentLog.requestId,
         previousHash: currentLog.previousHash,
-        timestamp: currentLog.createdAt?.toISOString(),
+        createdAt: currentLog.createdAt?.toISOString(),
       });
 
       const expectedHash = crypto
