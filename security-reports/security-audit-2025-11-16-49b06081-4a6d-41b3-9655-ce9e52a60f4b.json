@@ -1,0 +1,134 @@
+{
+  "reportId": "49b06081-4a6d-41b3-9655-ce9e52a60f4b",
+  "timestamp": "2025-11-16T19:29:32.949Z",
+  "metrics": [
+    {
+      "name": "2FA Adoption Rate",
+      "description": "Percentage of users with two-factor authentication enabled",
+      "status": "fail",
+      "value": "0.0%",
+      "recommendation": "Encourage users to enable two-factor authentication"
+    },
+    {
+      "name": "Recent Login Activity",
+      "description": "Number of login attempts in last 24 hours",
+      "status": "pass",
+      "value": 0
+    },
+    {
+      "name": "Failed Login Attempts",
+      "description": "Failed login attempts in last 24 hours",
+      "status": "pass",
+      "value": 0
+    },
+    {
+      "name": "Encryption Master Key",
+      "description": "Master encryption key configuration",
+      "status": "pass",
+      "value": "Configured"
+    },
+    {
+      "name": "Encryption Key Age",
+      "description": "Days since last key rotation",
+      "status": "pass",
+      "value": "3 days"
+    },
+    {
+      "name": "Document Encryption",
+      "description": "Secure document storage status",
+      "status": "warning",
+      "value": "Not implemented",
+      "recommendation": "Secure document storage implementation pending - requires redesign of encryption service"
+    },
+    {
+      "name": "Orphaned Memberships",
+      "description": "Group memberships without valid groups",
+      "status": "pass",
+      "value": "0"
+    },
+    {
+      "name": "Excessive Group Memberships",
+      "description": "Users in more than 10 groups",
+      "status": "pass",
+      "value": "1"
+    },
+    {
+      "name": "Audit Log Integrity",
+      "description": "Hash chain validation for recent audit logs",
+      "status": "pass",
+      "value": "No violations"
+    },
+    {
+      "name": "Audit Log Coverage",
+      "description": "Total audit log entries",
+      "status": "pass",
+      "value": 265
+    }
+  ],
+  "compliance": [
+    {
+      "category": "GDPR",
+      "requirement": "Consent Management System",
+      "status": "compliant",
+      "evidence": "5 consent purposes defined"
+    },
+    {
+      "category": "GDPR/CCPA",
+      "requirement": "Right to Data Portability",
+      "status": "compliant",
+      "evidence": "Data export functionality available via DataPrivacyService"
+    },
+    {
+      "category": "GDPR/CCPA",
+      "requirement": "Right to Erasure",
+      "status": "compliant",
+      "evidence": "User deletion functionality available, 0 deletions processed"
+    },
+    {
+      "category": "GDPR",
+      "requirement": "Privacy Policy Consent",
+      "status": "compliant",
+      "evidence": "108.0% of users have recorded consents"
+    },
+    {
+      "category": "Data Retention",
+      "requirement": "Audit Log Retention Policy",
+      "status": "compliant",
+      "evidence": "0 audit logs older than 365 days"
+    },
+    {
+      "category": "Data Retention",
+      "requirement": "Inactive User Data Management",
+      "status": "partial",
+      "evidence": "75 users inactive for 180+ days",
+      "action": "Review and clean up inactive user accounts"
+    },
+    {
+      "category": "Consent Management",
+      "requirement": "Required Consent: Essential Services",
+      "status": "compliant",
+      "evidence": "100.0% compliance rate"
+    },
+    {
+      "category": "Consent Management",
+      "requirement": "Consent History Tracking",
+      "status": "compliant",
+      "evidence": "6 consent history records"
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "type": "Users Without 2FA",
+      "severity": "medium",
+      "description": "75 users have not enabled two-factor authentication",
+      "recommendation": "Encourage or require users to enable 2FA for enhanced security"
+    }
+  ],
+  "summary": {
+    "totalChecks": 10,
+    "passed": 8,
+    "warnings": 1,
+    "failures": 1,
+    "complianceScore": 88
+  }
+}

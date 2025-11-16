@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { CreditCard, Wallet, DollarSign, Building2, Smartphone, CheckCircle2, AlertCircle } from 'lucide-react';
 import { SiPaypal, SiVenmo, SiCashapp, SiZelle } from 'react-icons/si';
 
-export type PaymentMethodType = 'stripe' | 'paypal' | 'venmo' | 'cashapp' | 'zelle' | 'bank_transfer' | 'manual';
+export type PaymentMethodType = 'stripe' | 'manual';
 
 interface PaymentMethod {
   id: PaymentMethodType;
@@ -26,51 +26,6 @@ const paymentMethods: PaymentMethod[] = [
     enabled: true,
     processingFee: '2.9% + $0.30',
     badge: 'Instant',
-  },
-  {
-    id: 'paypal',
-    name: 'PayPal',
-    description: 'Pay with your PayPal account',
-    icon: <SiPaypal className="h-5 w-5" />,
-    enabled: true,
-    processingFee: '2.9% + $0.30',
-    badge: 'Instant',
-  },
-  {
-    id: 'venmo',
-    name: 'Venmo',
-    description: 'Send payment via Venmo',
-    icon: <SiVenmo className="h-5 w-5" />,
-    enabled: true,
-    processingFee: 'Free',
-    badge: 'Manual Confirm',
-  },
-  {
-    id: 'cashapp',
-    name: 'Cash App',
-    description: 'Pay with Cash App',
-    icon: <SiCashapp className="h-5 w-5" />,
-    enabled: true,
-    processingFee: 'Free',
-    badge: 'Manual Confirm',
-  },
-  {
-    id: 'zelle',
-    name: 'Zelle',
-    description: 'Send via Zelle',
-    icon: <SiZelle className="h-5 w-5" />,
-    enabled: true,
-    processingFee: 'Free',
-    badge: 'Manual Confirm',
-  },
-  {
-    id: 'bank_transfer',
-    name: 'Bank Transfer',
-    description: 'Direct bank transfer (ACH)',
-    icon: <Building2 className="h-5 w-5" />,
-    enabled: true,
-    processingFee: 'Free',
-    badge: 'Manual Confirm',
   },
   {
     id: 'manual',
@@ -147,7 +102,7 @@ export default function PaymentMethodSelector({ selectedMethod, onSelectMethod, 
         ))}
       </div>
 
-      {selectedMethod && ['venmo', 'cashapp', 'zelle', 'bank_transfer', 'manual'].includes(selectedMethod) && (
+      {selectedMethod === 'manual' && (
         <Alert className="bg-blue-500/10 border-blue-500/20">
           <AlertCircle className="h-4 w-4 text-blue-500" />
           <AlertDescription className="text-sm">

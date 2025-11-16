@@ -12,6 +12,8 @@ import { dataPrivacyService } from "./dataPrivacyService";
 import { consentService } from "./consentService";
 import { complianceService } from "./complianceService";
 import { auditService } from "./auditService";
+import { ReceiptService } from "./receiptService";
+import { emailService } from "./emailService";
 import { registerSubscriptionRoutes } from "./subscriptionRoutes";
 import { canCreateGroup, canAddGroupMembers, getUserPlanLimits, calculateTransactionFee } from "./featureGating";
 import { isAdmin } from "./adminAuth";
@@ -74,6 +76,9 @@ const updateLocationSchema = z.object({
 const stripe = process.env.STRIPE_SECRET_KEY 
   ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2025-10-29.clover" })
   : null;
+
+// Initialize Receipt service
+const receiptService = new ReceiptService();
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -398,6 +403,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // Generate and send receipt if payment is confirmed as paid
+      if (confirmed && status === 'paid' && member && group) {
+        try {
+          // Generate receipt number
+          const receiptNumber = receiptService.generateReceiptNumber();
+          
+          // Generate PDF receipt
+          const receiptPdf = await receiptService.generateReceipt({
+            receiptNumber,
+            payment: { ...existingPayment, ...updateData },
+            group,
+            member,
+          });
+          
+          // Store receipt in database
+          const paymentAmount = parseFloat(existingPayment.amount.toString());
+          const lateFee = parseFloat(existingPayment.lateFeeApplied?.toString() || '0');
+          const totalAmount = paymentAmount + lateFee;
+          
+          const receiptRecord = await storage.createPaymentReceipt({
+            paymentId: existingPayment.id,
+            groupId: existingPayment.groupId,
+            memberId: existingPayment.memberId,
+            receiptNumber,
+            pdfGenerated: true,
+            emailSent: false,
+            emailTo: member.email,
+            amount: paymentAmount.toString(),
+            lateFee: lateFee.toString(),
+            totalAmount: totalAmount.toString(),
+            paymentMethod: existingPayment.paymentMethod,
+            transactionId: existingPayment.externalTransactionId || existingPayment.stripePaymentId || existingPayment.paypalTransactionId,
+            paidDate: existingPayment.paidDate || new Date(),
+          });
+          
+          // Send receipt via email
+          const emailSent = await emailService.sendReceiptEmail(
+            { ...existingPayment, ...updateData },
+            group,
+            member,
+            receiptPdf,
+            receiptNumber
+          );
+          
+          // Update payment with receipt info
+          if (emailSent) {
+            await storage.updatePayment(paymentId, {
+              receiptSentAt: new Date(),
+            });
+          }
+        } catch (receiptError) {
+          console.error('Error generating/sending receipt:', receiptError);
+          // Don't fail the whole request if receipt generation fails
+        }
+      }
+      
       // Broadcast payment update via WebSocket
       if (wsServer) {
         wsServer.broadcastPaymentUpdate(existingPayment.groupId, {
@@ -453,7 +514,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       // Create audit log
-      await auditService.log({
+      await auditService.createAuditLog({
         userId,
         action: 'payment.manual_submitted',
         entityType: 'payment',
@@ -585,7 +646,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const members = await storage.getGroupMembers(parseInt(groupId));
             const member = members.find(m => m.userId === userId);
             if (member) {
-              await updateMemberMetrics(member.id.toString(), parseInt(groupId), 'payment', true);
+              await updateMemberMetrics(member.id, parseInt(groupId), 'payment', true);
             }
 
             // Broadcast payment update via WebSocket
