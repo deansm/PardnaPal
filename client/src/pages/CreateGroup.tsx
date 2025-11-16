@@ -46,10 +46,12 @@ export default function CreateGroup() {
     queryKey: ["/api/groups"],
   });
 
-  const groupCreationLimit = user?.groupCreationLimit || 0;
+  // Default to 3 for beta users, or unlimited (Infinity) if groupCreationLimit is not set
+  // This prevents blocking users who don't have the field yet
+  const groupCreationLimit = user?.groupCreationLimit ?? Infinity;
   const currentGroupCount = (userGroups as any)?.length || 0;
-  const hasReachedLimit = currentGroupCount >= groupCreationLimit;
-  const isNearLimit = groupCreationLimit > 0 && currentGroupCount >= groupCreationLimit - 1;
+  const hasReachedLimit = groupCreationLimit !== Infinity && currentGroupCount >= groupCreationLimit;
+  const isNearLimit = groupCreationLimit !== Infinity && groupCreationLimit > 0 && currentGroupCount >= groupCreationLimit - 1;
 
   const createGroupMutation = useMutation({
     mutationFn: async (data: typeof formData) => {

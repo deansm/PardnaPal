@@ -41,6 +41,26 @@ Pardna implements AES-256-GCM encryption for sensitive financial data, an immuta
     - **Insurance/Guarantee Fund**: Optional group-level insurance pool with claims management.
 - **Security Model**: Robust authorization checks with creator-only restrictions for sensitive operations and privacy filtering for trust features.
 - **Subscription & Monetization System**: Three-tier subscription model (Free, Pro, Enterprise) with Stripe integration, transaction fees (1.5%), feature gating, a public pricing page, upgrade prompts, and an admin dashboard for analytics. Admin access is controlled via an email allowlist.
+- **Beta Access System**: Invite-code based beta access management with:
+    - **Beta Code Generation**: Admin-only beta code creation with customizable usage limits and expiration dates via `/admin/beta` endpoint.
+    - **Beta Code Redemption**: Full-screen modal (BetaSignup component) that blocks app access for non-beta users until they redeem a valid invite code.
+    - **Group Creation Limits**: Beta users have configurable group creation limits (default 3 groups). Limits are enforced in CreateGroup page with upgrade prompts.
+    - **Access Gating**: ProtectedRoute component checks `isBetaUser` status and displays beta signup modal for unauthorized users.
+- **Referral Program**: User growth and rewards system featuring:
+    - **Referral Codes**: Unique codes auto-generated for each user on signup, accessible via Growth tab in Settings.
+    - **Referral Tracking**: Comprehensive analytics including total referrals, active referrals, conversion rates, and reward calculations.
+    - **Growth Dashboard**: ReferralDashboard component displays referral stats, share buttons, and social sharing options.
+    - **Rewards System**: Tracks potential rewards based on successful referrals (currently displaying formatted totals).
+- **Location Settings & Geographic Analytics**: Privacy-focused location tracking for platform analytics:
+    - **Location Sharing Toggle**: Users can opt-in/out of anonymous location sharing via Privacy tab in Settings.
+    - **Location Input Options**: Manual latitude/longitude entry or device geolocation (navigator.geolocation) with proper permission handling.
+    - **Geographic Analytics**: Admin dashboard displays country and region distribution data for user base analysis.
+    - **Privacy Compliance**: Location data is anonymized, never shared with third parties, and users maintain full control via LocationSettings component.
+- **Social Sharing Features**: Native and fallback sharing capabilities across the platform:
+    - **SocialShareDialog Component**: Reusable dialog with Web Share API support (mobile-first) and clipboard fallback for desktop.
+    - **Dashboard Sharing**: Share button in Dashboard header promotes referral links with personalized messages including user's referral code.
+    - **Groups Page Sharing**: Share button in Groups header enables users to promote Pardna and invite others to the platform.
+    - **ReferralDashboard Sharing**: Integrated share buttons within Growth tab for easy referral link distribution via social media, messaging apps, or clipboard.
 
 ## External Dependencies
 

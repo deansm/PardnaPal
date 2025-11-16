@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,13 +29,13 @@ export function LocationSettings() {
     queryKey: ["/api/users/location"],
   });
 
-  // Initialize form values when data loads
-  useState(() => {
+  // Sync form values when location data loads or changes
+  useEffect(() => {
     if (locationData) {
       setLatitude(locationData.latitude?.toString() || "");
       setLongitude(locationData.longitude?.toString() || "");
     }
-  });
+  }, [locationData]);
 
   const updateLocationMutation = useMutation({
     mutationFn: async (data: { latitude?: number; longitude?: number; sharingEnabled?: boolean }) => {
