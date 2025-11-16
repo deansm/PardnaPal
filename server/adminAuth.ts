@@ -21,12 +21,16 @@ export const isAdmin: RequestHandler = async (req: any, res, next) => {
       return res.status(401).json({ message: "Not authenticated" });
     }
 
-    const userEmail = user.claims.email || '';
+    // Check multiple possible locations for email
+    const userEmail = user.email || user.claims?.email || '';
+    
+    console.log('Admin check - User email:', userEmail, 'Admin emails:', ADMIN_EMAILS);
     
     // Strict allowlist check - user email must exactly match an entry
     const isAdminUser = ADMIN_EMAILS.includes(userEmail);
     
     if (!isAdminUser) {
+      console.log('Access denied for:', userEmail, 'Allowed:', ADMIN_EMAILS);
       return res.status(403).json({ 
         message: "Access denied. Admin privileges required.",
         error: "ADMIN_ACCESS_REQUIRED"

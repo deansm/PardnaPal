@@ -2486,6 +2486,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Alias for satisfaction surveys (for consistency with /api/ratings)
+  app.post('/api/satisfaction', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertSatisfactionSurveySchema.parse({
+        ...req.body,
+        userId,
+      });
+      
+      const [survey] = await db
+        .insert(satisfactionSurveys)
+        .values(validatedData)
+        .returning();
+      
+      res.json(survey);
+    } catch (error) {
+      console.error('Error submitting survey:', error);
+      res.status(400).json({ message: 'Failed to submit survey' });
+    }
+  });
+
   app.get('/api/surveys/my-surveys', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;

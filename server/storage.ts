@@ -262,9 +262,10 @@ export class DatabaseStorage implements IStorage {
       .insert(users)
       .values(userData)
       .onConflictDoUpdate({
-        target: users.id,
+        target: users.email,
         set: {
-          ...userData,
+          fullName: userData.fullName,
+          profilePicture: userData.profilePicture,
           updatedAt: new Date(),
         },
       })
