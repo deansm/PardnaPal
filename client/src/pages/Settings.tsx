@@ -18,6 +18,7 @@ import { SMSPreferences } from "@/components/SMSPreferences";
 import { TwoFactorSettings } from "@/components/TwoFactorSettings";
 import { DataPrivacySettings } from "@/components/DataPrivacySettings";
 import { ConsentManagement } from "@/components/ConsentManagement";
+import { LocationSettings } from "@/components/LocationSettings";
 import RateAppDialog from "@/components/RateAppDialog";
 import SatisfactionSurveyDialog from "@/components/SatisfactionSurveyDialog";
 import { ReferralDashboard } from "@/components/ReferralDashboard";
@@ -287,6 +288,8 @@ export default function Settings() {
               <ConsentManagement />
               
               <DataPrivacySettings />
+
+              <LocationSettings />
             </TabsContent>
 
             <TabsContent value="security" className="space-y-6">
