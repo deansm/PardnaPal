@@ -10,9 +10,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, CheckCircle, AlertCircle, DollarSign } from 'lucide-react';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import type { Payment, Group } from '@/../../shared/schema';
+import PaymentMethodSelector, { PaymentMethodType } from '@/components/PaymentMethodSelector';
+import ManualPaymentInstructions from '@/components/ManualPaymentInstructions';
+import type { Payment, Group, GroupMember, User } from '@/../../shared/schema';
 
-// Load Stripe with public key
 const stripePromise = import.meta.env.VITE_STRIPE_PUBLIC_KEY 
   ? loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY)
   : null;
@@ -23,7 +24,7 @@ interface PaymentFormProps {
   onSuccess: () => void;
 }
 
-function PaymentForm({ payment, group, onSuccess }: PaymentFormProps) {
+function StripePaymentForm({ payment, group, onSuccess }: PaymentFormProps) {
   const stripe = useStripe();
   const elements = useElements();
   const { toast } = useToast();
@@ -57,20 +58,17 @@ function PaymentForm({ payment, group, onSuccess }: PaymentFormProps) {
           variant: "destructive",
         });
       } else {
-        // Payment succeeded
         toast({
           title: "Payment Successful",
           description: "Your contribution has been recorded.",
         });
         
-        // Update payment status via API
         await apiRequest("PATCH", `/api/payments/${payment.id}`, {
           status: 'paid',
           paidDate: new Date().toISOString(),
           paymentMethod: 'stripe',
         });
         
-        // Invalidate queries to refresh data
         queryClient.invalidateQueries({ queryKey: ['/api/payments'] });
         queryClient.invalidateQueries({ queryKey: ['/api/groups', group.id, 'payments'] });
         
@@ -104,7 +102,7 @@ function PaymentForm({ payment, group, onSuccess }: PaymentFormProps) {
         disabled={!stripe || isProcessing}
         className="w-full"
         size="lg"
-        data-testid="button-submit-payment"
+        data-testid="button-submit-stripe-payment"
       >
         {isProcessing ? (
           <>Processing...</>
@@ -124,21 +122,28 @@ export default function SubmitPayment() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const paymentId = params?.paymentId ? parseInt(params.paymentId) : null;
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>('stripe');
   const [clientSecret, setClientSecret] = useState<string | null>(null);
 
-  // Fetch payment details
   const { data: payment, isLoading: isLoadingPayment } = useQuery<Payment>({
     queryKey: [`/api/payments/${paymentId}`],
     enabled: !!paymentId,
   });
 
-  // Fetch group details
   const { data: group, isLoading: isLoadingGroup } = useQuery<Group>({
     queryKey: [`/api/groups/${payment?.groupId}`],
     enabled: !!payment?.groupId,
   });
 
-  // Create payment intent mutation
+  const { data: members } = useQuery<GroupMember[]>({
+    queryKey: [`/api/groups/${payment?.groupId}/members`],
+    enabled: !!payment?.groupId,
+  });
+
+  const { data: user } = useQuery<User>({
+    queryKey: ['/api/auth/user'],
+  });
+
   const createPaymentIntent = useMutation({
     mutationFn: async () => {
       if (!payment) throw new Error('Payment not found');
@@ -157,36 +162,57 @@ export default function SubmitPayment() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || 'Failed to initialize payment',
+        description: error.message || 'Failed to initialize Stripe payment',
+        variant: "destructive",
+      });
+    },
+  });
+
+  const submitManualPayment = useMutation({
+    mutationFn: async (data: { transactionId: string; notes: string }) => {
+      if (!payment) throw new Error('Payment not found');
+      
+      await apiRequest("POST", `/api/payments/${payment.id}/manual-payment`, {
+        paymentMethod: selectedMethod,
+        externalTransactionId: data.transactionId,
+        notes: data.notes,
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Payment Submitted",
+        description: "Your payment has been submitted for banker confirmation.",
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ['/api/payments'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/payments/${paymentId}`] });
+      
+      setTimeout(() => {
+        navigate(`/group/${group?.id}`);
+      }, 1500);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || 'Failed to submit payment',
         variant: "destructive",
       });
     },
   });
 
   useEffect(() => {
-    if (payment && !clientSecret) {
+    if (payment && selectedMethod === 'stripe' && !clientSecret) {
       createPaymentIntent.mutate();
     }
-  }, [payment]);
+  }, [payment, selectedMethod]);
 
   const handlePaymentSuccess = () => {
     navigate(`/group/${group?.id}`);
   };
 
-  if (!stripePromise) {
-    return (
-      <div className="container max-w-2xl mx-auto p-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Payment System Unavailable</CardTitle>
-            <CardDescription>
-              Stripe is not configured. Please contact the administrator.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
-    );
-  }
+  const handleManualPaymentSubmit = (data: { transactionId: string; notes: string }) => {
+    submitManualPayment.mutate(data);
+  };
 
   if (!paymentId) {
     return (
@@ -194,9 +220,7 @@ export default function SubmitPayment() {
         <Card>
           <CardHeader>
             <CardTitle>Invalid Payment</CardTitle>
-            <CardDescription>
-              No payment ID provided.
-            </CardDescription>
+            <CardDescription>No payment ID provided.</CardDescription>
           </CardHeader>
         </Card>
       </div>
@@ -226,9 +250,7 @@ export default function SubmitPayment() {
         <Card>
           <CardHeader>
             <CardTitle>Payment Not Found</CardTitle>
-            <CardDescription>
-              The requested payment could not be found.
-            </CardDescription>
+            <CardDescription>The requested payment could not be found.</CardDescription>
           </CardHeader>
         </Card>
       </div>
@@ -264,18 +286,35 @@ export default function SubmitPayment() {
     );
   }
 
+  const banker = members?.find(m => m.role === 'banker');
+  const bankerInfo = {
+    name: banker?.name || 'Banker',
+    venmoHandle: '@banker-venmo',
+    cashAppHandle: '$banker',
+    zelleEmail: banker?.email || 'banker@example.com',
+    bankAccountInfo: 'Contact banker for account details',
+  };
+
   return (
-    <div className="container max-w-2xl mx-auto p-4">
+    <div className="container max-w-2xl mx-auto p-4 space-y-6">
+      <Button
+        variant="ghost"
+        onClick={() => navigate(`/group/${group.id}`)}
+        data-testid="button-back"
+      >
+        <ArrowLeft className="mr-2 h-4 w-4" />
+        Back to Group
+      </Button>
+
       <Card>
         <CardHeader>
           <CardTitle>Submit Payment</CardTitle>
           <CardDescription>
-            Payment for {group.name} - Cycle {Math.floor((payment.id - 1) / group.totalMembers) + 1}
+            Payment for {group.name}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-6">
-            {/* Payment Details */}
             <div className="rounded-lg border p-4 space-y-2">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Group:</span>
@@ -293,8 +332,13 @@ export default function SubmitPayment() {
               </div>
             </div>
 
-            {/* Stripe Payment Form */}
-            {clientSecret ? (
+            <PaymentMethodSelector
+              selectedMethod={selectedMethod}
+              onSelectMethod={setSelectedMethod}
+              amount={parseFloat(payment.amount.toString())}
+            />
+
+            {selectedMethod === 'stripe' && stripePromise && clientSecret && (
               <Elements 
                 stripe={stripePromise} 
                 options={{ 
@@ -302,25 +346,47 @@ export default function SubmitPayment() {
                   appearance: {
                     theme: 'stripe',
                     variables: {
-                      colorPrimary: '#FCD116', // Jamaican gold
+                      colorPrimary: '#FCD116',
                     },
                   },
                 }}
               >
-                <PaymentForm 
+                <StripePaymentForm 
                   payment={payment} 
                   group={group} 
                   onSuccess={handlePaymentSuccess}
                 />
               </Elements>
-            ) : (
+            )}
+
+            {selectedMethod === 'stripe' && !clientSecret && (
               <div className="space-y-4">
                 <Skeleton className="h-40 w-full" />
                 <Button disabled className="w-full" size="lg">
                   <DollarSign className="mr-2 h-4 w-4" />
-                  Initializing Payment...
+                  Initializing Stripe...
                 </Button>
               </div>
+            )}
+
+            {['venmo', 'cashapp', 'zelle', 'bank_transfer', 'manual'].includes(selectedMethod) && (
+              <ManualPaymentInstructions
+                method={selectedMethod}
+                amount={parseFloat(payment.amount.toString())}
+                groupName={group.name}
+                bankerInfo={bankerInfo}
+                onSubmit={handleManualPaymentSubmit}
+                isSubmitting={submitManualPayment.isPending}
+              />
+            )}
+
+            {selectedMethod === 'paypal' && (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  PayPal integration coming soon. Please use another payment method.
+                </AlertDescription>
+              </Alert>
             )}
           </div>
         </CardContent>

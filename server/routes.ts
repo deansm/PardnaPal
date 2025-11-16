@@ -11,6 +11,7 @@ import { twoFactorService } from "./twoFactorService";
 import { dataPrivacyService } from "./dataPrivacyService";
 import { consentService } from "./consentService";
 import { complianceService } from "./complianceService";
+import { auditService } from "./auditService";
 import { registerSubscriptionRoutes } from "./subscriptionRoutes";
 import { canCreateGroup, canAddGroupMembers, getUserPlanLimits, calculateTransactionFee } from "./featureGating";
 import { isAdmin } from "./adminAuth";
@@ -414,6 +415,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error confirming payment:", error);
       res.status(500).json({ message: "Failed to confirm payment" });
+    }
+  });
+
+  // Manual payment submission route (for non-Stripe payments)
+  app.post('/api/payments/:id/manual-payment', isAuthenticated, async (req: any, res) => {
+    try {
+      const paymentId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      const { paymentMethod, externalTransactionId, notes } = req.body;
+      
+      // Get the existing payment
+      const existingPayment = await storage.getPayment(paymentId);
+      if (!existingPayment) {
+        return res.status(404).json({ message: "Payment not found" });
+      }
+      
+      // Get group and member info
+      const group = await storage.getGroup(existingPayment.groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      
+      const member = await storage.getGroupMember(existingPayment.memberId);
+      if (!member || member.userId !== userId) {
+        return res.status(403).json({ message: "You can only submit your own payments" });
+      }
+      
+      // Update payment with manual payment details
+      const payment = await storage.updatePayment(paymentId, {
+        paymentMethod,
+        externalTransactionId,
+        notes: notes || `Manual payment via ${paymentMethod}`,
+        paidDate: new Date(),
+        status: 'pending', // Requires banker confirmation
+      });
+      
+      // Create audit log
+      await auditService.log({
+        userId,
+        action: 'payment.manual_submitted',
+        entityType: 'payment',
+        entityId: paymentId.toString(),
+        metadata: {
+          paymentMethod,
+          externalTransactionId,
+          amount: existingPayment.amount.toString(),
+          groupId: existingPayment.groupId,
+        },
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      
+      // Notify the banker
+      await storage.createNotification({
+        userId: group.createdById,
+        groupId: existingPayment.groupId,
+        type: 'payment_pending',
+        title: 'Payment Pending Confirmation',
+        message: `${member.name} submitted a payment of $${existingPayment.amount} via ${paymentMethod}. Please confirm receipt.`,
+        actionUrl: `/group/${existingPayment.groupId}`,
+        metadata: { 
+          paymentId: existingPayment.id,
+          paymentMethod,
+          transactionId: externalTransactionId,
+        },
+        isRead: false,
+      });
+      
+      res.json({ payment, message: 'Payment submitted successfully. Awaiting banker confirmation.' });
+    } catch (error) {
+      console.error("Error submitting manual payment:", error);
+      res.status(500).json({ message: "Failed to submit manual payment" });
     }
   });
 

@@ -3,6 +3,7 @@ import {
   groups,
   groupMembers,
   payments,
+  paymentReceipts,
   payouts,
   userProfiles,
   invitations,
@@ -31,6 +32,8 @@ import {
   type InsertGroupMember,
   type Payment,
   type InsertPayment,
+  type PaymentReceipt,
+  type InsertPaymentReceipt,
   type Payout,
   type InsertPayout,
   type UserProfile,
@@ -100,6 +103,12 @@ export interface IStorage {
   getPaymentsDueBetween(startDate: Date, endDate: Date): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: number, payment: Partial<InsertPayment>): Promise<Payment | undefined>;
+  
+  // Payment receipt operations
+  getPaymentReceipt(id: number): Promise<PaymentReceipt | undefined>;
+  getPaymentReceiptByPaymentId(paymentId: number): Promise<PaymentReceipt | undefined>;
+  getPaymentReceiptsByGroupId(groupId: number): Promise<PaymentReceipt[]>;
+  createPaymentReceipt(receipt: InsertPaymentReceipt): Promise<PaymentReceipt>;
   
   // Payout operations
   getPayoutsByGroupId(groupId: number): Promise<Payout[]>;
@@ -408,6 +417,26 @@ export class DatabaseStorage implements IStorage {
       .where(eq(payments.id, id))
       .returning();
     return payment;
+  }
+
+  // Payment receipt operations
+  async getPaymentReceipt(id: number): Promise<PaymentReceipt | undefined> {
+    const [receipt] = await db.select().from(paymentReceipts).where(eq(paymentReceipts.id, id));
+    return receipt;
+  }
+
+  async getPaymentReceiptByPaymentId(paymentId: number): Promise<PaymentReceipt | undefined> {
+    const [receipt] = await db.select().from(paymentReceipts).where(eq(paymentReceipts.paymentId, paymentId));
+    return receipt;
+  }
+
+  async getPaymentReceiptsByGroupId(groupId: number): Promise<PaymentReceipt[]> {
+    return await db.select().from(paymentReceipts).where(eq(paymentReceipts.groupId, groupId)).orderBy(desc(paymentReceipts.createdAt));
+  }
+
+  async createPaymentReceipt(receiptData: InsertPaymentReceipt): Promise<PaymentReceipt> {
+    const [receipt] = await db.insert(paymentReceipts).values(receiptData).returning();
+    return receipt;
   }
 
   // Payout operations
