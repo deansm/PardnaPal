@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
-import { users, userSubscriptions, groups, payments, groupMembers, memberMetrics, appRatings, satisfactionSurveys } from "@shared/schema";
+import { users, userSubscriptions, groups, payments, groupMembers, memberMetrics, appRatings, satisfactionSurveys, betaInviteCodes, betaCodeRedemptions, referrals } from "@shared/schema";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { setupWebSocketServer, wsServer } from "./websocket";
 import { calculateTrustScore, updateMemberMetrics, getTrustScoreBreakdown } from "./trustScore";
@@ -483,7 +483,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const members = await storage.getGroupMembers(parseInt(groupId));
             const member = members.find(m => m.userId === userId);
             if (member) {
-              await updateMemberMetrics(member.id, parseInt(groupId), 'payment', true);
+              await updateMemberMetrics(member.id.toString(), parseInt(groupId), 'payment', true);
             }
 
             // Broadcast payment update via WebSocket
@@ -2560,6 +2560,390 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching subscription stats:', error);
       res.status(500).json({ message: 'Failed to fetch subscription stats' });
+    }
+  });
+
+  // ====================================
+  // BETA ACCESS SYSTEM ENDPOINTS
+  // ====================================
+
+  // Generate beta invite codes (admin only)
+  app.post('/api/admin/beta/generate-codes', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { count = 1, maxUses = 1, groupLimit = 3, expiresIn = null, notes = '' } = req.body;
+      
+      const codes = [];
+      for (let i = 0; i < count; i++) {
+        const code = `BETA-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+        const expiresAt = expiresIn ? new Date(Date.now() + expiresIn * 24 * 60 * 60 * 1000) : null;
+        
+        const [betaCode] = await db
+          .insert(betaInviteCodes)
+          .values({
+            code,
+            createdBy: userId,
+            maxUses,
+            groupLimit,
+            expiresAt,
+            notes,
+          })
+          .returning();
+        
+        codes.push(betaCode);
+      }
+      
+      res.json({ codes, count: codes.length });
+    } catch (error) {
+      console.error('Error generating beta codes:', error);
+      res.status(500).json({ message: 'Failed to generate beta codes' });
+    }
+  });
+
+  // Validate and redeem beta code
+  app.post('/api/beta/validate-code', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { code } = req.body;
+      
+      if (!code) {
+        return res.status(400).json({ message: 'Code is required' });
+      }
+      
+      // Check if user already redeemed a code
+      const existingRedemption = await db
+        .select()
+        .from(betaCodeRedemptions)
+        .where(eq(betaCodeRedemptions.userId, userId))
+        .limit(1);
+      
+      if (existingRedemption.length > 0) {
+        return res.status(400).json({ message: 'You have already redeemed a beta code' });
+      }
+      
+      // Find the beta code
+      const [betaCode] = await db
+        .select()
+        .from(betaInviteCodes)
+        .where(eq(betaInviteCodes.code, code))
+        .limit(1);
+      
+      if (!betaCode) {
+        return res.status(404).json({ message: 'Invalid beta code' });
+      }
+      
+      if (!betaCode.isActive) {
+        return res.status(400).json({ message: 'This beta code is no longer active' });
+      }
+      
+      if (betaCode.expiresAt && new Date(betaCode.expiresAt) < new Date()) {
+        return res.status(400).json({ message: 'This beta code has expired' });
+      }
+      
+      if (betaCode.usedCount >= betaCode.maxUses) {
+        return res.status(400).json({ message: 'This beta code has reached its usage limit' });
+      }
+      
+      // Redeem the code
+      await db.transaction(async (tx) => {
+        // Update user to beta user
+        await tx
+          .update(users)
+          .set({
+            isBetaUser: true,
+            betaJoinedAt: new Date(),
+            betaInvitedBy: betaCode.createdBy,
+            groupCreationLimit: betaCode.groupLimit,
+          })
+          .where(eq(users.id, userId));
+        
+        // Record redemption
+        await tx
+          .insert(betaCodeRedemptions)
+          .values({
+            codeId: betaCode.id,
+            userId,
+            code: betaCode.code,
+          });
+        
+        // Increment used count
+        await tx
+          .update(betaInviteCodes)
+          .set({ usedCount: betaCode.usedCount + 1 })
+          .where(eq(betaInviteCodes.id, betaCode.id));
+      });
+      
+      res.json({ 
+        message: 'Beta code redeemed successfully',
+        groupLimit: betaCode.groupLimit
+      });
+    } catch (error) {
+      console.error('Error validating beta code:', error);
+      res.status(500).json({ message: 'Failed to validate beta code' });
+    }
+  });
+
+  // Get beta program statistics (admin only)
+  app.get('/api/admin/beta/stats', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allCodes = await db.select().from(betaInviteCodes);
+      const allRedemptions = await db.select().from(betaCodeRedemptions);
+      const betaUsers = await db.select().from(users).where(eq(users.isBetaUser, true));
+      
+      const activeCodes = allCodes.filter(c => c.isActive && (!c.expiresAt || new Date(c.expiresAt) > new Date()));
+      const totalCapacity = activeCodes.reduce((sum, c) => sum + c.maxUses, 0);
+      const totalUsed = activeCodes.reduce((sum, c) => sum + c.usedCount, 0);
+      
+      res.json({
+        totalCodes: allCodes.length,
+        activeCodes: activeCodes.length,
+        totalRedemptions: allRedemptions.length,
+        betaUsers: betaUsers.length,
+        remainingCapacity: totalCapacity - totalUsed,
+        conversionRate: allCodes.length > 0 ? ((allRedemptions.length / totalCapacity) * 100).toFixed(2) : '0',
+        codes: allCodes.map(c => ({
+          ...c,
+          remainingUses: c.maxUses - c.usedCount,
+          isExpired: c.expiresAt ? new Date(c.expiresAt) < new Date() : false,
+        })),
+      });
+    } catch (error) {
+      console.error('Error fetching beta stats:', error);
+      res.status(500).json({ message: 'Failed to fetch beta stats' });
+    }
+  });
+
+  // ====================================
+  // REFERRAL PROGRAM ENDPOINTS
+  // ====================================
+
+  // Get user's referral code and stats
+  app.get('/api/referrals/my-code', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Get or create referral code
+      const [user] = await db
+        .select()
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      
+      let referralCode = user?.referralCode;
+      
+      if (!referralCode) {
+        // Generate unique referral code
+        referralCode = `PARDNA-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        
+        await db
+          .update(users)
+          .set({ referralCode })
+          .where(eq(users.id, userId));
+      }
+      
+      // Get referral stats
+      const referralStats = await db
+        .select()
+        .from(referrals)
+        .where(eq(referrals.referrerId, userId));
+      
+      const totalReferrals = referralStats.length;
+      const successfulSignups = referralStats.filter(r => r.convertedAt).length;
+      const qualifiedReferrals = referralStats.filter(r => r.qualifiedAt).length;
+      const totalRewards = referralStats
+        .filter(r => r.rewardGranted)
+        .reduce((sum, r) => sum + parseFloat(r.rewardAmount || '0'), 0);
+      
+      res.json({
+        referralCode,
+        totalReferrals,
+        successfulSignups,
+        qualifiedReferrals,
+        totalRewards: totalRewards.toFixed(2),
+        conversionRate: totalReferrals > 0 ? ((successfulSignups / totalReferrals) * 100).toFixed(2) : '0',
+      });
+    } catch (error) {
+      console.error('Error fetching referral code:', error);
+      res.status(500).json({ message: 'Failed to fetch referral code' });
+    }
+  });
+
+  // Track referral (called when someone uses a referral link)
+  app.post('/api/referrals/track', async (req, res) => {
+    try {
+      const { referralCode, email } = req.body;
+      
+      if (!referralCode) {
+        return res.status(400).json({ message: 'Referral code is required' });
+      }
+      
+      // Find the referrer
+      const [referrer] = await db
+        .select()
+        .from(users)
+        .where(eq(users.referralCode, referralCode))
+        .limit(1);
+      
+      if (!referrer) {
+        return res.status(404).json({ message: 'Invalid referral code' });
+      }
+      
+      // Create referral record
+      const [referral] = await db
+        .insert(referrals)
+        .values({
+          referrerId: referrer.id,
+          referralCode,
+          referredEmail: email || null,
+          status: 'pending',
+        })
+        .returning();
+      
+      res.json({ message: 'Referral tracked', referralId: referral.id });
+    } catch (error) {
+      console.error('Error tracking referral:', error);
+      res.status(500).json({ message: 'Failed to track referral' });
+    }
+  });
+
+  // Get admin referral analytics
+  app.get('/api/admin/referrals/analytics', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allReferrals = await db.select().from(referrals);
+      const allUsers = await db.select().from(users);
+      
+      const totalReferrals = allReferrals.length;
+      const successfulSignups = allReferrals.filter(r => r.convertedAt).length;
+      const qualifiedReferrals = allReferrals.filter(r => r.qualifiedAt).length;
+      
+      // Top referrers
+      const referrerStats = allReferrals.reduce((acc, r) => {
+        const id = r.referrerId;
+        if (!acc[id]) acc[id] = { count: 0, converted: 0, qualified: 0 };
+        acc[id].count++;
+        if (r.convertedAt) acc[id].converted++;
+        if (r.qualifiedAt) acc[id].qualified++;
+        return acc;
+      }, {} as Record<string, { count: number; converted: number; qualified: number }>);
+      
+      const topReferrers = Object.entries(referrerStats)
+        .map(([userId, stats]) => {
+          const user = allUsers.find(u => u.id === userId);
+          return {
+            userId,
+            name: user ? `${user.firstName} ${user.lastName}` : 'Unknown',
+            email: user?.email,
+            ...stats,
+          };
+        })
+        .sort((a, b) => b.qualified - a.qualified)
+        .slice(0, 10);
+      
+      // Geographic distribution
+      const geoDistribution = allReferrals.reduce((acc, r) => {
+        const user = allUsers.find(u => u.id === r.referredUserId);
+        const country = user?.country || 'Unknown';
+        acc[country] = (acc[country] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+      
+      res.json({
+        totalReferrals,
+        successfulSignups,
+        qualifiedReferrals,
+        conversionRate: totalReferrals > 0 ? ((successfulSignups / totalReferrals) * 100).toFixed(2) : '0',
+        qualificationRate: successfulSignups > 0 ? ((qualifiedReferrals / successfulSignups) * 100).toFixed(2) : '0',
+        topReferrers,
+        geoDistribution,
+      });
+    } catch (error) {
+      console.error('Error fetching referral analytics:', error);
+      res.status(500).json({ message: 'Failed to fetch referral analytics' });
+    }
+  });
+
+  // ====================================
+  // GEOGRAPHIC TARGETING ENDPOINTS
+  // ====================================
+
+  // Update user location
+  app.post('/api/profile/location', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { country, region, city, timezone, latitude, longitude, locationShared } = req.body;
+      
+      await db
+        .update(users)
+        .set({
+          country,
+          region,
+          city,
+          timezone,
+          latitude: latitude?.toString(),
+          longitude: longitude?.toString(),
+          locationShared: locationShared ?? true,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userId));
+      
+      res.json({ message: 'Location updated successfully' });
+    } catch (error) {
+      console.error('Error updating location:', error);
+      res.status(500).json({ message: 'Failed to update location' });
+    }
+  });
+
+  // Get geographic analytics (admin only)
+  app.get('/api/admin/geographic-analytics', isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allUsers = await db.select().from(users);
+      
+      // Distribution by country
+      const countryDistribution = allUsers.reduce((acc, u) => {
+        const country = u.country || 'Unknown';
+        acc[country] = (acc[country] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+      
+      // Distribution by region
+      const regionDistribution = allUsers.reduce((acc, u) => {
+        const region = u.region || 'Unknown';
+        acc[region] = (acc[region] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+      
+      // Users with location shared
+      const usersWithLocation = allUsers.filter(u => u.locationShared).length;
+      
+      // Growth by country (last 30 days)
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      
+      const recentUsers = allUsers.filter(u => u.createdAt && new Date(u.createdAt) > thirtyDaysAgo);
+      const recentCountryGrowth = recentUsers.reduce((acc, u) => {
+        const country = u.country || 'Unknown';
+        acc[country] = (acc[country] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+      
+      res.json({
+        totalUsers: allUsers.length,
+        usersWithLocation,
+        locationSharingRate: allUsers.length > 0 ? ((usersWithLocation / allUsers.length) * 100).toFixed(2) : '0',
+        countryDistribution,
+        regionDistribution,
+        recentGrowth: {
+          period: '30 days',
+          byCountry: recentCountryGrowth,
+        },
+        topCountries: Object.entries(countryDistribution)
+          .sort(([, a], [, b]) => b - a)
+          .slice(0, 10)
+          .map(([country, count]) => ({ country, count })),
+      });
+    } catch (error) {
+      console.error('Error fetching geographic analytics:', error);
+      res.status(500).json({ message: 'Failed to fetch geographic analytics' });
     }
   });
 

@@ -49,6 +49,22 @@ export const users = pgTable("users", {
   privacyAcceptedAt: timestamp("privacy_accepted_at"),
   privacyVersion: varchar("privacy_version", { length: 20 }), // e.g., "1.0.0"
   complianceComplete: boolean("compliance_complete").default(false),
+  // Beta Access System fields
+  isBetaUser: boolean("is_beta_user").default(false),
+  betaJoinedAt: timestamp("beta_joined_at"),
+  betaInvitedBy: varchar("beta_invited_by").references(() => users.id),
+  groupCreationLimit: integer("group_creation_limit").default(3), // Beta users limited to 3 groups initially
+  // Referral Program fields
+  referralCode: varchar("referral_code", { length: 20 }).unique(),
+  referredBy: varchar("referred_by").references(() => users.id),
+  // Geographic Targeting fields
+  country: varchar("country", { length: 100 }),
+  region: varchar("region", { length: 100 }),
+  city: varchar("city", { length: 100 }),
+  timezone: varchar("timezone", { length: 100 }),
+  latitude: decimal("latitude", { precision: 10, scale: 7 }),
+  longitude: decimal("longitude", { precision: 10, scale: 7 }),
+  locationShared: boolean("location_shared").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -919,3 +935,85 @@ export const insertSatisfactionSurveySchema = createInsertSchema(satisfactionSur
 
 export type InsertSatisfactionSurvey = z.infer<typeof insertSatisfactionSurveySchema>;
 export type SatisfactionSurvey = typeof satisfactionSurveys.$inferSelect;
+
+// Beta Invite Codes - For controlled beta access to the platform
+export const betaInviteCodes = pgTable("beta_invite_codes", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 50 }).notNull().unique(),
+  createdBy: varchar("created_by").notNull().references(() => users.id),
+  maxUses: integer("max_uses").notNull().default(1), // How many times this code can be used
+  usedCount: integer("used_count").notNull().default(0), // How many times it's been used
+  groupLimit: integer("group_limit").notNull().default(3), // Group creation limit for users who redeem this code
+  expiresAt: timestamp("expires_at"), // Optional expiration date
+  isActive: boolean("is_active").notNull().default(true), // Can be deactivated without deleting
+  notes: text("notes"), // Admin notes about this code batch
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("beta_codes_code_idx").on(table.code),
+  index("beta_codes_created_by_idx").on(table.createdBy),
+  index("beta_codes_active_idx").on(table.isActive),
+]);
+
+export const insertBetaInviteCodeSchema = createInsertSchema(betaInviteCodes).omit({
+  id: true,
+  usedCount: true,
+  createdAt: true,
+});
+
+export type InsertBetaInviteCode = z.infer<typeof insertBetaInviteCodeSchema>;
+export type BetaInviteCode = typeof betaInviteCodes.$inferSelect;
+
+// Beta Code Redemptions - Track which users used which codes
+export const betaCodeRedemptions = pgTable("beta_code_redemptions", {
+  id: serial("id").primaryKey(),
+  codeId: integer("code_id").notNull().references(() => betaInviteCodes.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  code: varchar("code", { length: 50 }).notNull(), // Denormalized for easy lookup
+  redeemedAt: timestamp("redeemed_at").defaultNow(),
+}, (table) => [
+  index("beta_redemptions_code_idx").on(table.codeId),
+  index("beta_redemptions_user_idx").on(table.userId),
+  uniqueIndex("beta_redemptions_user_unique_idx").on(table.userId), // One code per user
+]);
+
+export const insertBetaCodeRedemptionSchema = createInsertSchema(betaCodeRedemptions).omit({
+  id: true,
+  redeemedAt: true,
+});
+
+export type InsertBetaCodeRedemption = z.infer<typeof insertBetaCodeRedemptionSchema>;
+export type BetaCodeRedemption = typeof betaCodeRedemptions.$inferSelect;
+
+// Referral Program - Track user referrals for growth
+export const referrals = pgTable("referrals", {
+  id: serial("id").primaryKey(),
+  referrerId: varchar("referrer_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  referredUserId: varchar("referred_user_id").references(() => users.id, { onDelete: 'cascade' }),
+  referredEmail: varchar("referred_email", { length: 255 }), // Email before signup
+  referralCode: varchar("referral_code", { length: 20 }).notNull(), // Code used
+  status: varchar("status", { length: 50 }).notNull().default('pending'), // 'pending', 'signup_complete', 'first_group_joined', 'qualified'
+  conversionValue: decimal("conversion_value", { precision: 10, scale: 2 }).default('0'), // Estimated value of this referral
+  rewardGranted: boolean("reward_granted").notNull().default(false),
+  rewardType: varchar("reward_type", { length: 50 }), // 'credit', 'discount', 'feature_unlock'
+  rewardAmount: decimal("reward_amount", { precision: 10, scale: 2 }),
+  metadata: jsonb("metadata"), // Additional tracking data
+  createdAt: timestamp("created_at").defaultNow(),
+  convertedAt: timestamp("converted_at"), // When referral signed up
+  qualifiedAt: timestamp("qualified_at"), // When referral met qualification criteria
+}, (table) => [
+  index("referrals_referrer_idx").on(table.referrerId),
+  index("referrals_referred_user_idx").on(table.referredUserId),
+  index("referrals_code_idx").on(table.referralCode),
+  index("referrals_status_idx").on(table.status),
+  index("referrals_created_idx").on(table.createdAt),
+]);
+
+export const insertReferralSchema = createInsertSchema(referrals).omit({
+  id: true,
+  createdAt: true,
+  convertedAt: true,
+  qualifiedAt: true,
+});
+
+export type InsertReferral = z.infer<typeof insertReferralSchema>;
+export type Referral = typeof referrals.$inferSelect;

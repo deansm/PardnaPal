@@ -15,7 +15,12 @@ import {
   Star,
   MessageSquare,
   ThumbsUp,
-  AlertCircle
+  AlertCircle,
+  Code,
+  Share2,
+  MapPin,
+  Gift,
+  Trophy
 } from "lucide-react";
 
 interface SubscriptionStats {
@@ -73,6 +78,58 @@ interface SatisfactionAnalytics {
   commonPainPoints: Array<{ painPoint: string; count: number }>;
 }
 
+interface BetaStats {
+  totalCodes: number;
+  activeCodes: number;
+  totalRedemptions: number;
+  betaUsers: number;
+  remainingCapacity: number;
+  conversionRate: string;
+  codes: Array<{
+    id: number;
+    code: string;
+    maxUses: number;
+    usedCount: number;
+    groupLimit: number;
+    isActive: boolean;
+    isExpired: boolean;
+    remainingUses: number;
+    expiresAt: string | null;
+    notes: string | null;
+    createdAt: string;
+  }>;
+}
+
+interface ReferralAnalytics {
+  totalReferrals: number;
+  successfulSignups: number;
+  qualifiedReferrals: number;
+  conversionRate: string;
+  qualificationRate: string;
+  topReferrers: Array<{
+    userId: string;
+    name: string;
+    email: string;
+    count: number;
+    converted: number;
+    qualified: number;
+  }>;
+  geoDistribution: Record<string, number>;
+}
+
+interface GeographicAnalytics {
+  totalUsers: number;
+  usersWithLocation: number;
+  locationSharingRate: string;
+  countryDistribution: Record<string, number>;
+  regionDistribution: Record<string, number>;
+  recentGrowth: {
+    period: string;
+    byCountry: Record<string, number>;
+  };
+  topCountries: Array<{ country: string; count: number }>;
+}
+
 export default function AdminDashboard() {
   const { data: subscriptionStats, isLoading: loadingSubscriptions } = useQuery<SubscriptionStats>({
     queryKey: ['/api/admin/subscription-stats'],
@@ -90,7 +147,19 @@ export default function AdminDashboard() {
     queryKey: ['/api/admin/satisfaction-analytics'],
   });
 
-  const isLoading = loadingSubscriptions || loadingPlatform || loadingRatings || loadingSatisfaction;
+  const { data: betaStats, isLoading: loadingBeta } = useQuery<BetaStats>({
+    queryKey: ['/api/admin/beta/stats'],
+  });
+
+  const { data: referralStats, isLoading: loadingReferrals } = useQuery<ReferralAnalytics>({
+    queryKey: ['/api/admin/referrals/analytics'],
+  });
+
+  const { data: geoStats, isLoading: loadingGeo } = useQuery<GeographicAnalytics>({
+    queryKey: ['/api/admin/geographic-analytics'],
+  });
+
+  const isLoading = loadingSubscriptions || loadingPlatform || loadingRatings || loadingSatisfaction || loadingBeta || loadingReferrals || loadingGeo;
 
   if (isLoading) {
     return (
@@ -124,12 +193,15 @@ export default function AdminDashboard() {
         </div>
 
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList>
+          <TabsList className="grid grid-cols-8 w-full">
             <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
             <TabsTrigger value="revenue" data-testid="tab-revenue">Revenue</TabsTrigger>
-            <TabsTrigger value="users" data-testid="tab-users">Users & Retention</TabsTrigger>
-            <TabsTrigger value="groups" data-testid="tab-groups">Groups & Payments</TabsTrigger>
+            <TabsTrigger value="users" data-testid="tab-users">Users</TabsTrigger>
+            <TabsTrigger value="groups" data-testid="tab-groups">Groups</TabsTrigger>
             <TabsTrigger value="satisfaction" data-testid="tab-satisfaction">Satisfaction</TabsTrigger>
+            <TabsTrigger value="beta" data-testid="tab-beta">Beta</TabsTrigger>
+            <TabsTrigger value="referrals" data-testid="tab-referrals">Referrals</TabsTrigger>
+            <TabsTrigger value="geographic" data-testid="tab-geographic">Geographic</TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}
@@ -630,6 +702,371 @@ export default function AdminDashboard() {
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
+
+          {/* Beta Access Tab */}
+          <TabsContent value="beta" className="space-y-6">
+            <div className="grid md:grid-cols-4 gap-6">
+              <Card className="p-6" data-testid="card-beta-users">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Beta Users</p>
+                    <p className="text-2xl font-bold">{betaStats?.betaUsers || 0}</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      {betaStats?.totalRedemptions || 0} codes redeemed
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-primary/10">
+                    <Users className="h-5 w-5 text-primary" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-active-codes">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Active Codes</p>
+                    <p className="text-2xl font-bold">{betaStats?.activeCodes || 0}</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      {betaStats?.remainingCapacity || 0} uses remaining
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-accent/10">
+                    <Code className="h-5 w-5 text-accent" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-conversion-rate">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Conversion Rate</p>
+                    <p className="text-2xl font-bold">{betaStats?.conversionRate || '0'}%</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      Code redemption rate
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-green-500/10">
+                    <TrendingUp className="h-5 w-5 text-green-600" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-total-codes">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Total Codes</p>
+                    <p className="text-2xl font-bold">{betaStats?.totalCodes || 0}</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      All time generated
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-blue-500/10">
+                    <Gift className="h-5 w-5 text-blue-600" />
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            <Card className="p-6">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2">
+                  <Code className="h-5 w-5 text-primary" />
+                  Beta Invite Codes
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {betaStats && betaStats.codes && betaStats.codes.length > 0 ? (
+                  <div className="space-y-2">
+                    {betaStats.codes.map((code) => (
+                      <div key={code.id} className="flex items-center justify-between p-3 border rounded-lg" data-testid={`beta-code-${code.code}`}>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <code className="font-mono text-sm font-semibold">{code.code}</code>
+                            {code.isExpired && <Badge variant="destructive">Expired</Badge>}
+                            {!code.isActive && <Badge variant="outline">Inactive</Badge>}
+                            {code.isActive && !code.isExpired && <Badge variant="outline" className="bg-green-500/10">Active</Badge>}
+                          </div>
+                          {code.notes && <p className="text-xs text-secondary-foreground mt-1">{code.notes}</p>}
+                        </div>
+                        <div className="text-right text-sm">
+                          <p className="font-semibold">{code.usedCount}/{code.maxUses} used</p>
+                          <p className="text-xs text-secondary-foreground">Limit: {code.groupLimit} groups</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-secondary-foreground">
+                    <Code className="h-12 w-12 mx-auto mb-2 text-muted" />
+                    <p className="text-sm">No beta codes generated yet</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Referral Program Tab */}
+          <TabsContent value="referrals" className="space-y-6">
+            <div className="grid md:grid-cols-4 gap-6">
+              <Card className="p-6" data-testid="card-total-referrals">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Total Referrals</p>
+                    <p className="text-2xl font-bold">{referralStats?.totalReferrals || 0}</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      {referralStats?.successfulSignups || 0} converted
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-primary/10">
+                    <Share2 className="h-5 w-5 text-primary" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-referral-conversion">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Conversion Rate</p>
+                    <p className="text-2xl font-bold">{referralStats?.conversionRate || '0'}%</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      Signups from referrals
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-green-500/10">
+                    <TrendingUp className="h-5 w-5 text-green-600" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-qualified-referrals">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Qualified Referrals</p>
+                    <p className="text-2xl font-bold">{referralStats?.qualifiedReferrals || 0}</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      {referralStats?.qualificationRate || '0'}% qualification
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-blue-500/10">
+                    <CheckCircle className="h-5 w-5 text-blue-600" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-successful-signups">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Successful Signups</p>
+                    <p className="text-2xl font-bold">{referralStats?.successfulSignups || 0}</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      From referral links
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-accent/10">
+                    <UserPlus className="h-5 w-5 text-accent" />
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-6">
+              <Card className="p-6">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2">
+                    <Trophy className="h-5 w-5 text-primary" />
+                    Top Referrers
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {referralStats && referralStats.topReferrers && referralStats.topReferrers.length > 0 ? (
+                    <div className="space-y-3">
+                      {referralStats.topReferrers.map((referrer, idx) => (
+                        <div key={referrer.userId} className="flex items-center justify-between p-3 border rounded-lg" data-testid={`top-referrer-${idx}`}>
+                          <div>
+                            <p className="font-semibold text-sm">{referrer.name}</p>
+                            <p className="text-xs text-secondary-foreground">{referrer.email}</p>
+                          </div>
+                          <div className="text-right text-sm">
+                            <p className="font-semibold text-primary">{referrer.qualified} qualified</p>
+                            <p className="text-xs text-secondary-foreground">{referrer.converted}/{referrer.count} converted</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-secondary-foreground">
+                      <Share2 className="h-12 w-12 mx-auto mb-2 text-muted" />
+                      <p className="text-sm">No referrals yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="p-6">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2">
+                    <MapPin className="h-5 w-5 text-primary" />
+                    Geographic Distribution
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {referralStats && referralStats.geoDistribution && Object.keys(referralStats.geoDistribution).length > 0 ? (
+                    <div className="space-y-2">
+                      {Object.entries(referralStats.geoDistribution)
+                        .sort(([, a], [, b]) => b - a)
+                        .slice(0, 5)
+                        .map(([country, count]) => (
+                          <div key={country} className="flex items-center justify-between">
+                            <span className="text-sm">{country}</span>
+                            <Badge variant="outline">{count} referrals</Badge>
+                          </div>
+                        ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-secondary-foreground">
+                      <MapPin className="h-12 w-12 mx-auto mb-2 text-muted" />
+                      <p className="text-sm">No geographic data yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
+          {/* Geographic Analytics Tab */}
+          <TabsContent value="geographic" className="space-y-6">
+            <div className="grid md:grid-cols-4 gap-6">
+              <Card className="p-6" data-testid="card-total-users-geo">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Total Users</p>
+                    <p className="text-2xl font-bold">{geoStats?.totalUsers || 0}</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      Platform-wide
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-primary/10">
+                    <Users className="h-5 w-5 text-primary" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-users-with-location">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">With Location</p>
+                    <p className="text-2xl font-bold">{geoStats?.usersWithLocation || 0}</p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      {geoStats?.locationSharingRate || '0'}% sharing
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-accent/10">
+                    <MapPin className="h-5 w-5 text-accent" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-top-country">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Top Country</p>
+                    <p className="text-2xl font-bold">
+                      {geoStats && geoStats.topCountries && geoStats.topCountries.length > 0 
+                        ? geoStats.topCountries[0].country 
+                        : 'N/A'}
+                    </p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      {geoStats && geoStats.topCountries && geoStats.topCountries.length > 0 
+                        ? `${geoStats.topCountries[0].count} users`
+                        : '0 users'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-green-500/10">
+                    <Target className="h-5 w-5 text-green-600" />
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-6" data-testid="card-countries">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-secondary-foreground mb-2">Countries</p>
+                    <p className="text-2xl font-bold">
+                      {geoStats && geoStats.countryDistribution 
+                        ? Object.keys(geoStats.countryDistribution).length 
+                        : 0}
+                    </p>
+                    <p className="text-xs text-secondary-foreground mt-1">
+                      Global reach
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-full bg-blue-500/10">
+                    <Activity className="h-5 w-5 text-blue-600" />
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-6">
+              <Card className="p-6">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2">
+                    <MapPin className="h-5 w-5 text-primary" />
+                    Top Countries
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {geoStats && geoStats.topCountries && geoStats.topCountries.length > 0 ? (
+                    <div className="space-y-2">
+                      {geoStats.topCountries.map((item, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-2 border rounded" data-testid={`country-${idx}`}>
+                          <span className="text-sm font-medium">{item.country}</span>
+                          <Badge variant="outline">{item.count} users</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-secondary-foreground">
+                      <MapPin className="h-12 w-12 mx-auto mb-2 text-muted" />
+                      <p className="text-sm">No location data yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="p-6">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5 text-primary" />
+                    Recent Growth by Country
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {geoStats && geoStats.recentGrowth && geoStats.recentGrowth.byCountry && Object.keys(geoStats.recentGrowth.byCountry).length > 0 ? (
+                    <div className="space-y-2">
+                      {Object.entries(geoStats.recentGrowth.byCountry)
+                        .sort(([, a], [, b]) => b - a)
+                        .slice(0, 5)
+                        .map(([country, count], idx) => (
+                          <div key={idx} className="flex items-center justify-between p-2 border rounded" data-testid={`growth-country-${idx}`}>
+                            <span className="text-sm font-medium">{country}</span>
+                            <Badge variant="outline" className="bg-green-500/10">+{count} new</Badge>
+                          </div>
+                        ))}
+                      <p className="text-xs text-secondary-foreground mt-2 text-center">
+                        Last {geoStats.recentGrowth.period}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-secondary-foreground">
+                      <TrendingUp className="h-12 w-12 mx-auto mb-2 text-muted" />
+                      <p className="text-sm">No recent growth data</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
 
