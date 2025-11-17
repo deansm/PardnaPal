@@ -579,12 +579,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Extract confirmation data from request
       const { paymentMethod, notes, cycleNumber } = req.body;
       
-      // Generate receipt number
+      // Generate receipt number and calculate amount
       const receiptNumber = receiptService.generatePayoutReceiptNumber();
       const payoutAmount = parseFloat(existingPayout.amount.toString());
+      const paidDate = new Date();
       
       try {
-        // Generate PDF receipt first
+        // Step 1: Generate PDF receipt (before database transaction)
         const receiptPdf = await receiptService.generatePayoutReceipt({
           receiptNumber,
           payout: existingPayout,
@@ -593,55 +594,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
           cycleNumber,
         });
         
-        // Update payout to paid status with receipt metadata
-        const payout = await storage.updatePayout(payoutId, {
-          status: 'paid',
-          paidDate: new Date(),
-          receiptNumber,
-          confirmedBy: userId,
-          paymentMethod: paymentMethod || 'Manual',
-          notes: notes || existingPayout.notes,
-        });
+        // Step 2: Execute atomic database transaction
+        const { payout, receipt } = await storage.confirmPayoutWithReceipt(
+          payoutId,
+          {
+            status: 'paid',
+            paidDate,
+            receiptNumber,
+            confirmedBy: userId,
+            paymentMethod: paymentMethod || 'Manual',
+            notes: notes || existingPayout.notes,
+          },
+          {
+            payoutId: existingPayout.id,
+            groupId: existingPayout.groupId,
+            memberId: existingPayout.memberId,
+            receiptNumber,
+            pdfGenerated: true,
+            emailSent: false,
+            emailTo: member.email || null,
+            amount: payoutAmount.toString(),
+            paymentMethod: paymentMethod || 'Manual',
+            paidDate,
+            cycleNumber,
+          }
+        );
         
-        if (!payout) {
-          return res.status(500).json({ message: "Failed to update payout" });
-        }
-        
-        // Store receipt in database
-        const receiptRecord = await storage.createPayoutReceipt({
-          payoutId: existingPayout.id,
-          groupId: existingPayout.groupId,
-          memberId: existingPayout.memberId,
-          receiptNumber,
-          pdfGenerated: true,
-          emailSent: false,
-          emailTo: member.email || null,
-          amount: payoutAmount.toString(),
-          paymentMethod: paymentMethod || 'Manual',
-          paidDate: payout.paidDate || new Date(),
-          cycleNumber,
-        });
-        
-        // Send receipt via email if member has email
+        // Step 3: Send email (optional - failure acceptable if member has no email)
         let emailSent = false;
+        let emailError: string | null = null;
+        
         if (member.email) {
-          emailSent = await emailService.sendPayoutReceiptEmail(
-            payout,
-            group,
-            member,
-            receiptPdf,
-            receiptNumber
-          );
-          
-          // Update payout with receipt sent timestamp
-          if (emailSent) {
-            await storage.updatePayout(payoutId, {
-              receiptSentAt: new Date(),
-            });
+          try {
+            emailSent = await emailService.sendPayoutReceiptEmail(
+              payout,
+              group,
+              member,
+              receiptPdf,
+              receiptNumber
+            );
+            
+            // Update payout with receipt sent timestamp if successful
+            if (emailSent) {
+              await storage.updatePayout(payoutId, {
+                receiptSentAt: new Date(),
+              });
+            } else {
+              emailError = 'Email delivery failed';
+            }
+          } catch (err) {
+            console.error('Email sending error:', err);
+            emailError = err instanceof Error ? err.message : 'Unknown email error';
           }
         }
         
-        // Create notification for the member
+        // Step 4: Create notification for the member
         if (member.userId) {
           await storage.createNotification({
             userId: member.userId,
@@ -655,7 +662,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
         
-        // Create audit log
+        // Step 5: Create audit log
         await auditService.createAuditLog({
           userId,
           action: 'payout.confirmed',
@@ -669,21 +676,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
             receiptNumber,
             cycleNumber,
             emailSent,
+            emailError,
           },
           ipAddress: req.ip,
           userAgent: req.get('user-agent'),
         });
         
+        // Step 6: Return structured response
         res.json({ 
           payout, 
-          receipt: receiptRecord,
+          receipt,
           emailSent,
-          message: emailSent 
-            ? 'Payout confirmed and receipt sent successfully' 
-            : 'Payout confirmed (receipt saved but email not sent - member has no email address)'
+          emailError,
+          hasEmail: !!member.email,
+          message: !member.email
+            ? 'Payout confirmed successfully (member has no email address)'
+            : emailSent 
+              ? 'Payout confirmed and receipt sent successfully' 
+              : `Payout confirmed but email delivery failed: ${emailError}`
         });
       } catch (error) {
-        console.error('Error during payout confirmation process:', error);
+        console.error('Error during payout confirmation:', error);
         return res.status(500).json({ 
           message: 'Failed to confirm payout',
           error: error instanceof Error ? error.message : 'Unknown error'
