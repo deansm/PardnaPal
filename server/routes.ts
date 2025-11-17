@@ -552,6 +552,148 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Payout routes
+  app.post('/api/payouts/:id/confirm', isAuthenticated, async (req: any, res) => {
+    try {
+      const payoutId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      // Get the existing payout
+      const existingPayout = await storage.getPayout(payoutId);
+      if (!existingPayout) {
+        return res.status(404).json({ message: "Payout not found" });
+      }
+      
+      // Verify user is the group creator (banker)
+      const group = await storage.getGroup(existingPayout.groupId);
+      if (!group || group.createdById !== userId) {
+        return res.status(403).json({ message: "Only the group banker can confirm payouts" });
+      }
+      
+      // Get member information
+      const member = await storage.getGroupMember(existingPayout.memberId);
+      if (!member) {
+        return res.status(404).json({ message: "Member not found" });
+      }
+      
+      // Extract confirmation data from request
+      const { paymentMethod, notes, cycleNumber } = req.body;
+      
+      // Generate receipt number
+      const receiptNumber = receiptService.generatePayoutReceiptNumber();
+      
+      // Update payout to paid status
+      const updateData: any = {
+        status: 'paid',
+        paidDate: new Date(),
+        receiptNumber,
+        confirmedBy: userId,
+        paymentMethod: paymentMethod || 'Manual',
+        notes: notes || existingPayout.notes,
+      };
+      
+      const payout = await storage.updatePayout(payoutId, updateData);
+      if (!payout) {
+        return res.status(500).json({ message: "Failed to update payout" });
+      }
+      
+      // Generate PDF receipt
+      try {
+        const receiptPdf = await receiptService.generatePayoutReceipt({
+          receiptNumber,
+          payout: { ...existingPayout, ...updateData },
+          group,
+          member,
+          cycleNumber,
+        });
+        
+        // Store receipt in database
+        const payoutAmount = parseFloat(existingPayout.amount.toString());
+        
+        const receiptRecord = await storage.createPayoutReceipt({
+          payoutId: existingPayout.id,
+          groupId: existingPayout.groupId,
+          memberId: existingPayout.memberId,
+          receiptNumber,
+          pdfGenerated: true,
+          emailSent: false,
+          emailTo: member.email,
+          amount: payoutAmount.toString(),
+          paymentMethod: paymentMethod || 'Manual',
+          paidDate: payout.paidDate || new Date(),
+          cycleNumber,
+        });
+        
+        // Send receipt via email
+        if (member.email) {
+          const emailSent = await emailService.sendPayoutReceiptEmail(
+            payout,
+            group,
+            member,
+            receiptPdf,
+            receiptNumber
+          );
+          
+          // Update payout with receipt sent timestamp
+          if (emailSent) {
+            await storage.updatePayout(payoutId, {
+              receiptSentAt: new Date(),
+            });
+          }
+        }
+        
+        // Create notification for the member
+        if (member.userId) {
+          await storage.createNotification({
+            userId: member.userId,
+            groupId: existingPayout.groupId,
+            type: 'payout_confirmed',
+            title: 'Payout Distributed',
+            message: `Your payout of $${payoutAmount.toFixed(2)} from ${group.name} has been distributed by the banker.`,
+            actionUrl: `/group/${existingPayout.groupId}`,
+            metadata: { payoutId, receiptNumber },
+            isRead: false,
+          });
+        }
+        
+        // Create audit log
+        await auditService.createAuditLog({
+          userId,
+          action: 'payout.confirmed',
+          entityType: 'payout',
+          entityId: payoutId.toString(),
+          metadata: {
+            paymentMethod: paymentMethod || 'Manual',
+            amount: payoutAmount.toString(),
+            groupId: existingPayout.groupId,
+            memberId: existingPayout.memberId,
+            receiptNumber,
+            cycleNumber,
+          },
+          ipAddress: req.ip,
+          userAgent: req.get('user-agent'),
+        });
+        
+        res.json({ 
+          payout, 
+          receipt: receiptRecord,
+          message: 'Payout confirmed and receipt sent successfully' 
+        });
+      } catch (receiptError) {
+        console.error('Error generating/sending payout receipt:', receiptError);
+        // Payout is still confirmed even if receipt fails
+        res.json({ 
+          payout, 
+          message: 'Payout confirmed but receipt generation failed',
+          error: 'Receipt generation failed'
+        });
+      }
+    } catch (error) {
+      console.error("Error confirming payout:", error);
+      res.status(500).json({ message: "Failed to confirm payout" });
+    }
+  });
+
   // Stripe Payment Routes
   app.post('/api/stripe/create-payment-intent', isAuthenticated, async (req: any, res) => {
     try {
@@ -646,7 +788,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const members = await storage.getGroupMembers(parseInt(groupId));
             const member = members.find(m => m.userId === userId);
             if (member) {
-              await updateMemberMetrics(member.id, parseInt(groupId), 'payment', true);
+              await updateMemberMetrics(userId, parseInt(groupId), paymentIntent.amount / 100, true);
             }
 
             // Broadcast payment update via WebSocket

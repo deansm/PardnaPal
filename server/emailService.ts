@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import type { Payment, Group, GroupMember } from '@shared/schema';
+import type { Payment, Payout, Group, GroupMember } from '@shared/schema';
 
 interface EmailConfig {
   from: string;
@@ -224,6 +224,173 @@ class EmailService {
       attachments: [
         {
           filename: `receipt-${receiptNumber}.pdf`,
+          content: receiptPdf,
+          contentType: 'application/pdf',
+        },
+      ],
+    });
+  }
+
+  async sendPayoutReceiptEmail(
+    payout: Payout,
+    group: Group,
+    member: GroupMember,
+    receiptPdf: Buffer,
+    receiptNumber: string
+  ): Promise<boolean> {
+    const toEmail = member.email;
+    if (!toEmail) {
+      console.log(`No email address for member ${member.name}`);
+      return false;
+    }
+
+    const payoutAmount = parseFloat(payout.amount.toString());
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+          }
+          .header {
+            background: linear-gradient(135deg, #2E7D32 0%, #66BB6A 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            border-radius: 8px 8px 0 0;
+          }
+          .content {
+            background: #f9f9f9;
+            padding: 30px;
+            border: 1px solid #ddd;
+          }
+          .details {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #2E7D32;
+          }
+          .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+          }
+          .detail-label {
+            font-weight: bold;
+            color: #666;
+          }
+          .total {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #2E7D32;
+            text-align: right;
+            padding: 15px 0;
+            margin-top: 10px;
+            border-top: 2px solid #66BB6A;
+          }
+          .footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9em;
+          }
+          .button {
+            display: inline-block;
+            padding: 12px 24px;
+            background-color: #2E7D32;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 15px 0;
+          }
+          .success-badge {
+            background-color: #4CAF50;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: inline-block;
+            margin: 10px 0;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>✓ Payout Receipt</h1>
+          <p>Receipt #${receiptNumber}</p>
+        </div>
+        
+        <div class="content">
+          <h2>Hi ${member.name},</h2>
+          <p>Great news! Your payout from <strong>${group.name}</strong> has been distributed!</p>
+          
+          <div class="success-badge">
+            ✓ Payout Confirmed & Distributed
+          </div>
+          
+          <div class="details">
+            <div class="detail-row">
+              <span class="detail-label">Payout Amount:</span>
+              <span>$${payoutAmount.toFixed(2)}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Distribution Method:</span>
+              <span>${payout.paymentMethod || 'Manual'}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Scheduled Date:</span>
+              <span>${new Date(payout.scheduledDate).toLocaleDateString()}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Paid Date:</span>
+              <span>${new Date(payout.paidDate || new Date()).toLocaleDateString()}</span>
+            </div>
+            <div class="total">
+              Total Payout: $${payoutAmount.toFixed(2)}
+            </div>
+          </div>
+          
+          <p>Your payout has been distributed by the banker and your receipt is attached to this email as a PDF document.</p>
+          
+          ${payout.notes ? `
+          <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 20px 0;">
+            <strong>Note from Banker:</strong><br/>
+            ${payout.notes}
+          </div>
+          ` : ''}
+          
+          <p style="margin-top: 30px;">
+            <a href="${process.env.REPLIT_DEV_DOMAIN || 'https://pardna.replit.app'}/group/${group.id}" class="button">
+              View Group Details
+            </a>
+          </p>
+        </div>
+        
+        <div class="footer">
+          <p>This is an automated email from Pardna - Jamaican Savings Circle Management</p>
+          <p>Please do not reply to this email. If you have questions, contact your group banker.</p>
+        </div>
+      </body>
+      </html>
+    `;
+
+    return this.sendEmail({
+      from: `Pardna <noreply@${process.env.REPLIT_DEV_DOMAIN || 'pardna.app'}>`,
+      to: toEmail,
+      subject: `Payout Distributed - ${group.name} - $${payoutAmount.toFixed(2)}`,
+      html,
+      attachments: [
+        {
+          filename: `payout-receipt-${receiptNumber}.pdf`,
           content: receiptPdf,
           contentType: 'application/pdf',
         },
