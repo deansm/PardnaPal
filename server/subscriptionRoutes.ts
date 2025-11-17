@@ -305,14 +305,52 @@ export function registerSubscriptionRoutes(app: Express) {
           break;
         
         case 'invoice.payment_failed':
-          // Payment failed, update subscription status
+          // Payment failed, update subscription status and notify user
           const invoice = event.data.object as Stripe.Invoice;
           if (invoice.subscription && typeof invoice.subscription === 'string') {
-            // Mark as past_due
-            await storage.updateUserSubscription(
-              (invoice.metadata as any).userId,
-              { status: 'past_due' }
-            );
+            // Get userId from subscription metadata
+            const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string);
+            const userId = subscription.metadata.userId;
+            
+            if (userId) {
+              // Mark as past_due
+              await storage.updateUserSubscription(
+                userId,
+                { status: 'past_due' }
+              );
+              
+              // Create notification for user
+              await storage.createNotification({
+                userId,
+                type: 'payment_failed',
+                title: 'Subscription Payment Failed',
+                message: `Your subscription payment of $${(invoice.amount_due / 100).toFixed(2)} failed. Please update your payment method to continue your subscription.`,
+                actionUrl: '/settings/subscription',
+                isRead: false,
+              });
+            }
+          }
+          break;
+        
+        case 'charge.failed':
+          // Pardna group payment failed, notify user
+          const charge = event.data.object as Stripe.Charge;
+          const { userId, groupId, paymentId } = charge.metadata;
+          
+          if (userId && groupId && paymentId) {
+            // Get group details for notification
+            const group = await storage.getGroup(parseInt(groupId));
+            const groupName = group?.name || 'your pardna group';
+            
+            // Create notification for user
+            await storage.createNotification({
+              userId,
+              type: 'payment_failed',
+              title: 'Payment Failed',
+              message: `Your payment of $${(charge.amount / 100).toFixed(2)} for ${groupName} failed. Please try again or contact your banker.`,
+              actionUrl: `/submit-payment/${paymentId}`,
+              isRead: false,
+            });
           }
           break;
       }
