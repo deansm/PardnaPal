@@ -257,13 +257,13 @@ export interface IStorage {
 export class DatabaseStorage implements IStorage {
   // User operations
   async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
+    const result = await db.select().from(users).where(eq(users.id, id));
+    return result[0] as User | undefined;
   }
   
   async getUserById(id: string): Promise<User | null> {
-    const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
-    return user || null;
+    const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return (result[0] as User | undefined) || null;
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
@@ -278,7 +278,7 @@ export class DatabaseStorage implements IStorage {
           updatedAt: new Date(),
         },
       })
-      .returning();
+      .returning() as unknown as User[];
     return user;
   }
   
@@ -662,6 +662,13 @@ export class DatabaseStorage implements IStorage {
         payoutMethod: groups.payoutMethod,
         rotateBanker: groups.rotateBanker,
         status: groups.status,
+        latePaymentEnabled: groups.latePaymentEnabled,
+        lateFeeType: groups.lateFeeType,
+        lateFeeAmount: groups.lateFeeAmount,
+        lateFeePercentage: groups.lateFeePercentage,
+        gracePeriodDays: groups.gracePeriodDays,
+        maxStrikesAllowed: groups.maxStrikesAllowed,
+        autoRemoveOnMaxStrikes: groups.autoRemoveOnMaxStrikes,
         createdById: groups.createdById,
         createdAt: groups.createdAt,
         updatedAt: groups.updatedAt,

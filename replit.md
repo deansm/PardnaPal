@@ -32,10 +32,12 @@ Pardna implements AES-256-GCM encryption for sensitive financial data, an immuta
 4. Implemented TwoFactorPromptBanner component for persistent 2FA enablement encouragement
 
 ### Feature Specifications
-- **Group Management**: Creation, configuration, and banker rotation for pardna groups.
+- **Group Management**: Creation, configuration, banker rotation, and late payment consequence configuration for pardna groups.
 - **Invitation System**: Workflow for inviting and managing multi-group memberships.
 - **Digital Agreements**: Enforced acceptance for transparency.
-- **Financial Tracking**: Contribution tracking, reminders, and flexible payout scheduling.
+- **Financial Tracking**: Contribution tracking, automated receipt generation, reminders, and flexible payout scheduling.
+- **Payment Processing**: Multiple payment methods (Stripe, Manual) with automated PDF receipt generation and email delivery upon payment confirmation.
+- **Late Payment Management**: Configurable late payment consequences including flat/percentage-based fees, grace periods, strike system, and automatic member removal.
 - **User Profiles**: Displays trust scores, participation, and group history.
 - **Dashboard & Groups Pages**: Unified view of all user groups with search and filtering.
 - **Activity Page**: Payment statistics and history.
