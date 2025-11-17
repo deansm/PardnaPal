@@ -37,6 +37,12 @@ Pardna implements AES-256-GCM encryption for sensitive financial data, an immuta
 - **Digital Agreements**: Enforced acceptance for transparency.
 - **Financial Tracking**: Contribution tracking, automated receipt generation, reminders, and flexible payout scheduling.
 - **Payment Processing**: Multiple payment methods (Stripe, Manual) with automated PDF receipt generation and email delivery upon payment confirmation.
+- **Payout Receipt System**: Digital receipt generation for payout distributions with:
+    - **Automated PDF Generation**: Professional payout receipts with group details, recipient information, distribution method, and cycle number.
+    - **Email Delivery**: Automated email delivery of payout receipts to members with green-themed template to distinguish from payment receipts.
+    - **Receipt Tracking**: Complete audit trail in `payout_receipts` table with receipt number (PYO-prefix), PDF generation status, email delivery timestamp.
+    - **Banker Confirmation**: API endpoint `/api/payouts/:id/confirm` for bankers to confirm payout distribution with payment method, notes, and cycle information.
+    - **ConfirmPayoutDialog Component**: Ready-to-integrate UI component for banker payout confirmation workflow.
 - **Late Payment Management**: Configurable late payment consequences including flat/percentage-based fees, grace periods, strike system, and automatic member removal.
 - **User Profiles**: Displays trust scores, participation, and group history.
 - **Dashboard & Groups Pages**: Unified view of all user groups with search and filtering.

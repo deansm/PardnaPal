@@ -581,35 +581,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Generate receipt number
       const receiptNumber = receiptService.generatePayoutReceiptNumber();
+      const payoutAmount = parseFloat(existingPayout.amount.toString());
       
-      // Update payout to paid status
-      const updateData: any = {
-        status: 'paid',
-        paidDate: new Date(),
-        receiptNumber,
-        confirmedBy: userId,
-        paymentMethod: paymentMethod || 'Manual',
-        notes: notes || existingPayout.notes,
-      };
-      
-      const payout = await storage.updatePayout(payoutId, updateData);
-      if (!payout) {
-        return res.status(500).json({ message: "Failed to update payout" });
-      }
-      
-      // Generate PDF receipt
       try {
+        // Generate PDF receipt first
         const receiptPdf = await receiptService.generatePayoutReceipt({
           receiptNumber,
-          payout: { ...existingPayout, ...updateData },
+          payout: existingPayout,
           group,
           member,
           cycleNumber,
         });
         
-        // Store receipt in database
-        const payoutAmount = parseFloat(existingPayout.amount.toString());
+        // Update payout to paid status with receipt metadata
+        const payout = await storage.updatePayout(payoutId, {
+          status: 'paid',
+          paidDate: new Date(),
+          receiptNumber,
+          confirmedBy: userId,
+          paymentMethod: paymentMethod || 'Manual',
+          notes: notes || existingPayout.notes,
+        });
         
+        if (!payout) {
+          return res.status(500).json({ message: "Failed to update payout" });
+        }
+        
+        // Store receipt in database
         const receiptRecord = await storage.createPayoutReceipt({
           payoutId: existingPayout.id,
           groupId: existingPayout.groupId,
@@ -617,16 +615,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           receiptNumber,
           pdfGenerated: true,
           emailSent: false,
-          emailTo: member.email,
+          emailTo: member.email || null,
           amount: payoutAmount.toString(),
           paymentMethod: paymentMethod || 'Manual',
           paidDate: payout.paidDate || new Date(),
           cycleNumber,
         });
         
-        // Send receipt via email
+        // Send receipt via email if member has email
+        let emailSent = false;
         if (member.email) {
-          const emailSent = await emailService.sendPayoutReceiptEmail(
+          emailSent = await emailService.sendPayoutReceiptEmail(
             payout,
             group,
             member,
@@ -669,6 +668,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             memberId: existingPayout.memberId,
             receiptNumber,
             cycleNumber,
+            emailSent,
           },
           ipAddress: req.ip,
           userAgent: req.get('user-agent'),
@@ -677,20 +677,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json({ 
           payout, 
           receipt: receiptRecord,
-          message: 'Payout confirmed and receipt sent successfully' 
+          emailSent,
+          message: emailSent 
+            ? 'Payout confirmed and receipt sent successfully' 
+            : 'Payout confirmed (receipt saved but email not sent - member has no email address)'
         });
-      } catch (receiptError) {
-        console.error('Error generating/sending payout receipt:', receiptError);
-        // Payout is still confirmed even if receipt fails
-        res.json({ 
-          payout, 
-          message: 'Payout confirmed but receipt generation failed',
-          error: 'Receipt generation failed'
+      } catch (error) {
+        console.error('Error during payout confirmation process:', error);
+        return res.status(500).json({ 
+          message: 'Failed to confirm payout',
+          error: error instanceof Error ? error.message : 'Unknown error'
         });
       }
     } catch (error) {
       console.error("Error confirming payout:", error);
-      res.status(500).json({ message: "Failed to confirm payout" });
+      return res.status(500).json({ message: "Failed to confirm payout" });
     }
   });
 
