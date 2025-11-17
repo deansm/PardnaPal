@@ -44,6 +44,14 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 
+// Custom error class for validation errors with HTTP status codes
+class ValidationError extends Error {
+  constructor(public message: string, public statusCode: number = 400) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}
+
 // Validation schemas for new launch features
 const generateBetaCodesSchema = z.object({
   count: z.number().int().min(1).max(100).default(1),
@@ -821,8 +829,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         case 'payment_intent.payment_failed':
           const failedPayment = event.data.object as Stripe.PaymentIntent;
+          const failedMetadata = failedPayment.metadata;
           console.error('Payment failed:', failedPayment.id);
-          // Could send notification about failed payment
+          
+          if (failedMetadata.paymentId && failedMetadata.groupId && failedMetadata.userId) {
+            const failedGroup = await storage.getGroup(parseInt(failedMetadata.groupId));
+            if (failedGroup) {
+              await storage.createNotification({
+                userId: failedMetadata.userId,
+                groupId: parseInt(failedMetadata.groupId),
+                type: 'payment_failed',
+                title: 'Payment Failed',
+                message: `Your payment of $${(failedPayment.amount / 100).toFixed(2)} for ${failedGroup.name} could not be processed. Please try again or use a different payment method.`,
+                actionUrl: `/submit-payment/${failedMetadata.paymentId}`,
+                metadata: { paymentId: parseInt(failedMetadata.paymentId), reason: failedPayment.last_payment_error?.message },
+                isRead: false,
+              });
+            }
+          }
           break;
         
         default:
@@ -2934,72 +2958,88 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = validateBetaCodeSchema.parse(req.body);
       const { code } = validatedData;
       
-      // Check if user already redeemed a code
-      const existingRedemption = await db
-        .select()
-        .from(betaCodeRedemptions)
-        .where(eq(betaCodeRedemptions.userId, userId))
-        .limit(1);
+      // Redeem the code in a transaction to prevent race conditions
+      let groupLimit: number;
       
-      if (existingRedemption.length > 0) {
-        return res.status(400).json({ message: 'You have already redeemed a beta code' });
+      try {
+        groupLimit = await db.transaction(async (tx) => {
+          // Check if user already redeemed a code (inside transaction)
+          const existingRedemption = await tx
+            .select()
+            .from(betaCodeRedemptions)
+            .where(eq(betaCodeRedemptions.userId, userId))
+            .limit(1);
+          
+          if (existingRedemption.length > 0) {
+            throw new ValidationError('You have already redeemed a beta code', 400);
+          }
+          
+          // Find and lock the beta code row to prevent concurrent redemptions
+          const [betaCode] = await tx
+            .select()
+            .from(betaInviteCodes)
+            .where(eq(betaInviteCodes.code, code))
+            .limit(1)
+            .for('update'); // Row-level lock
+          
+          if (!betaCode) {
+            throw new ValidationError('Invalid beta code', 404);
+          }
+          
+          if (!betaCode.isActive) {
+            throw new ValidationError('This beta code is no longer active', 400);
+          }
+          
+          if (betaCode.expiresAt && new Date(betaCode.expiresAt) < new Date()) {
+            throw new ValidationError('This beta code has expired', 400);
+          }
+          
+          // Critical check: verify usage count INSIDE transaction with locked row
+          if (betaCode.usedCount >= betaCode.maxUses) {
+            throw new ValidationError('This beta code has reached its usage limit', 400);
+          }
+          
+          // Update user to beta user
+          await tx
+            .update(users)
+            .set({
+              isBetaUser: true,
+              betaJoinedAt: new Date(),
+              betaInvitedBy: betaCode.createdBy,
+              groupCreationLimit: betaCode.groupLimit,
+            })
+            .where(eq(users.id, userId));
+          
+          // Record redemption
+          await tx
+            .insert(betaCodeRedemptions)
+            .values({
+              codeId: betaCode.id,
+              userId,
+              code: betaCode.code,
+            });
+          
+          // Increment used count (safe because row is locked)
+          await tx
+            .update(betaInviteCodes)
+            .set({ usedCount: betaCode.usedCount + 1 })
+            .where(eq(betaInviteCodes.id, betaCode.id));
+          
+          return betaCode.groupLimit;
+        });
+      } catch (transactionError: any) {
+        // Handle validation errors with appropriate status codes
+        if (transactionError instanceof ValidationError) {
+          return res.status(transactionError.statusCode).json({ message: transactionError.message });
+        }
+        // Handle unexpected server errors
+        console.error('Unexpected error during beta code redemption:', transactionError);
+        return res.status(500).json({ message: 'Failed to redeem beta code due to server error' });
       }
-      
-      // Find the beta code
-      const [betaCode] = await db
-        .select()
-        .from(betaInviteCodes)
-        .where(eq(betaInviteCodes.code, code))
-        .limit(1);
-      
-      if (!betaCode) {
-        return res.status(404).json({ message: 'Invalid beta code' });
-      }
-      
-      if (!betaCode.isActive) {
-        return res.status(400).json({ message: 'This beta code is no longer active' });
-      }
-      
-      if (betaCode.expiresAt && new Date(betaCode.expiresAt) < new Date()) {
-        return res.status(400).json({ message: 'This beta code has expired' });
-      }
-      
-      if (betaCode.usedCount >= betaCode.maxUses) {
-        return res.status(400).json({ message: 'This beta code has reached its usage limit' });
-      }
-      
-      // Redeem the code
-      await db.transaction(async (tx) => {
-        // Update user to beta user
-        await tx
-          .update(users)
-          .set({
-            isBetaUser: true,
-            betaJoinedAt: new Date(),
-            betaInvitedBy: betaCode.createdBy,
-            groupCreationLimit: betaCode.groupLimit,
-          })
-          .where(eq(users.id, userId));
-        
-        // Record redemption
-        await tx
-          .insert(betaCodeRedemptions)
-          .values({
-            codeId: betaCode.id,
-            userId,
-            code: betaCode.code,
-          });
-        
-        // Increment used count
-        await tx
-          .update(betaInviteCodes)
-          .set({ usedCount: betaCode.usedCount + 1 })
-          .where(eq(betaInviteCodes.id, betaCode.id));
-      });
       
       res.json({ 
         message: 'Beta code redeemed successfully',
-        groupLimit: betaCode.groupLimit
+        groupLimit
       });
     } catch (error) {
       if (error instanceof z.ZodError) {

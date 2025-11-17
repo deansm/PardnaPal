@@ -53,41 +53,51 @@ export interface SMSNotification {
   message: string;
 }
 
-export async function sendSMS(notification: SMSNotification): Promise<boolean> {
-  try {
-    const client = await getTwilioClient();
-    const fromNumber = await getTwilioFromPhoneNumber();
-    
-    const message = await client.messages.create({
-      body: notification.message,
-      from: fromNumber,
-      to: notification.to
-    });
-    
-    console.log(`SMS sent successfully: ${message.sid}`);
-    return true;
-  } catch (error) {
-    console.error('Error sending SMS:', error);
-    return false;
-  }
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-export async function sendBulkSMS(notifications: SMSNotification[]): Promise<{ sent: number; failed: number }> {
-  const client = await getTwilioClient();
-  const fromNumber = await getTwilioFromPhoneNumber();
-  let sent = 0;
-  let failed = 0;
+export async function sendSMS(notification: SMSNotification, maxRetries: number = 3): Promise<boolean> {
+  let lastError: any;
   
-  for (const notification of notifications) {
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
-      await client.messages.create({
+      const client = await getTwilioClient();
+      const fromNumber = await getTwilioFromPhoneNumber();
+      
+      const message = await client.messages.create({
         body: notification.message,
         from: fromNumber,
         to: notification.to
       });
-      sent++;
+      
+      console.log(`SMS sent successfully: ${message.sid}${attempt > 0 ? ` (after ${attempt} retries)` : ''}`);
+      return true;
     } catch (error) {
-      console.error(`Failed to send SMS to ${notification.to}:`, error);
+      lastError = error;
+      console.error(`Error sending SMS (attempt ${attempt + 1}/${maxRetries}):`, error);
+      
+      if (attempt < maxRetries - 1) {
+        const backoffMs = Math.pow(2, attempt) * 1000;
+        console.log(`Retrying in ${backoffMs}ms...`);
+        await sleep(backoffMs);
+      }
+    }
+  }
+  
+  console.error(`Failed to send SMS after ${maxRetries} attempts:`, lastError);
+  return false;
+}
+
+export async function sendBulkSMS(notifications: SMSNotification[]): Promise<{ sent: number; failed: number }> {
+  let sent = 0;
+  let failed = 0;
+  
+  for (const notification of notifications) {
+    const success = await sendSMS(notification);
+    if (success) {
+      sent++;
+    } else {
       failed++;
     }
   }

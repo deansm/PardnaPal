@@ -321,6 +321,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createGroup(groupData: InsertGroup): Promise<Group> {
+    // Validate group creation limit before transaction (backup to middleware check)
+    const [user] = await db.select().from(users).where(eq(users.id, groupData.createdById));
+    if (user && user.groupCreationLimit !== null) {
+      const existingGroups = await this.getGroupsByUserId(groupData.createdById);
+      if (existingGroups.length >= user.groupCreationLimit) {
+        throw new Error(`Group creation limit reached. Maximum ${user.groupCreationLimit} groups allowed.`);
+      }
+    }
+    
     // Use transaction to ensure both group and member are created together
     return await db.transaction(async (tx) => {
       // Create the group

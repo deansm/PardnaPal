@@ -533,7 +533,7 @@ export default function CreateGroup() {
                     <Checkbox
                       id="agreement"
                       checked={agreementAccepted}
-                      onCheckedChange={setAgreementAccepted}
+                      onCheckedChange={(checked) => setAgreementAccepted(checked === true)}
                       data-testid="checkbox-accept-agreement"
                     />
                     <div className="space-y-1">
