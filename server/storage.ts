@@ -126,6 +126,13 @@ export interface IStorage {
   getPayoutReceiptsByGroupId(groupId: number): Promise<PayoutReceipt[]>;
   createPayoutReceipt(receipt: InsertPayoutReceipt): Promise<PayoutReceipt>;
   
+  // Transactional payout confirmation
+  confirmPayoutWithReceipt(
+    payoutId: number,
+    updateData: Partial<InsertPayout>,
+    receiptData: InsertPayoutReceipt
+  ): Promise<{ payout: Payout; receipt: PayoutReceipt }>;
+  
   // User profile operations
   getUserProfile(userId: string): Promise<UserProfile | undefined>;
   upsertUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
@@ -508,6 +515,31 @@ export class DatabaseStorage implements IStorage {
   async createPayoutReceipt(receiptData: InsertPayoutReceipt): Promise<PayoutReceipt> {
     const [receipt] = await db.insert(payoutReceipts).values(receiptData).returning();
     return receipt;
+  }
+
+  async confirmPayoutWithReceipt(
+    payoutId: number,
+    updateData: Partial<InsertPayout>,
+    receiptData: InsertPayoutReceipt
+  ): Promise<{ payout: Payout; receipt: PayoutReceipt }> {
+    return await db.transaction(async (tx) => {
+      const [payout] = await tx
+        .update(payouts)
+        .set(updateData)
+        .where(eq(payouts.id, payoutId))
+        .returning();
+
+      if (!payout) {
+        throw new Error(`Payout ${payoutId} not found`);
+      }
+
+      const [receipt] = await tx
+        .insert(payoutReceipts)
+        .values(receiptData)
+        .returning();
+
+      return { payout, receipt };
+    });
   }
 
   // User profile operations
