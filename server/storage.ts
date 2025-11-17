@@ -221,6 +221,7 @@ export interface IStorage {
   getSubscriptionPlanById(id: number): Promise<SubscriptionPlan | undefined>;
   getSubscriptionPlanByName(name: string): Promise<SubscriptionPlan | undefined>;
   getUserSubscription(userId: string): Promise<UserSubscription | undefined>;
+  getUserSubscriptionByStripeId(stripeSubscriptionId: string): Promise<UserSubscription | undefined>;
   createUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
   updateUserSubscription(userId: string, updates: Partial<UserSubscription>): Promise<UserSubscription | undefined>;
   cancelUserSubscription(userId: string): Promise<UserSubscription | undefined>;
@@ -1086,6 +1087,15 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(userSubscriptions)
       .where(eq(userSubscriptions.userId, userId))
+      .limit(1);
+    return subscription;
+  }
+
+  async getUserSubscriptionByStripeId(stripeSubscriptionId: string): Promise<UserSubscription | undefined> {
+    const [subscription] = await db
+      .select()
+      .from(userSubscriptions)
+      .where(eq(userSubscriptions.stripeSubscriptionId, stripeSubscriptionId))
       .limit(1);
     return subscription;
   }

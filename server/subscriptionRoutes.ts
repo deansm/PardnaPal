@@ -119,6 +119,9 @@ export function registerSubscriptionRoutes(app: Express) {
         payment_behavior: 'default_incomplete',
         payment_settings: { save_default_payment_method: 'on_subscription' },
         expand: ['latest_invoice.payment_intent'],
+        metadata: {
+          userId: userId,
+        },
       });
 
       const paymentIntent = (stripeSubscription.latest_invoice as any)?.payment_intent;
@@ -192,6 +195,9 @@ export function registerSubscriptionRoutes(app: Express) {
               price: newPlan.stripePriceId,
             }],
             proration_behavior: 'create_prorations',
+            metadata: {
+              userId: userId,
+            },
           }
         );
 
@@ -217,6 +223,9 @@ export function registerSubscriptionRoutes(app: Express) {
           items: [{ price: newPlan.stripePriceId }],
           payment_behavior: 'default_incomplete',
           expand: ['latest_invoice.payment_intent'],
+          metadata: {
+            userId: userId,
+          },
         });
 
         const paymentIntent = (stripeSubscription.latest_invoice as any)?.payment_intent;
@@ -289,15 +298,43 @@ export function registerSubscriptionRoutes(app: Express) {
       switch (event.type) {
         case 'customer.subscription.updated':
         case 'customer.subscription.deleted':
-          const subscription = event.data.object as Stripe.Subscription;
-          await storage.updateUserSubscription(
-            subscription.metadata.userId,
-            {
-              status: subscription.status as any,
-              currentPeriodStart: new Date(subscription.current_period_start * 1000),
-              currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+          try {
+            const subscription = event.data.object as Stripe.Subscription;
+            let userId = subscription.metadata?.userId;
+            
+            // Fallback: If metadata missing, lookup user by Stripe subscription ID
+            if (!userId && subscription.id) {
+              const userSub = await storage.getUserSubscriptionByStripeId(subscription.id);
+              userId = userSub?.userId;
+              
+              // Backfill metadata for future events
+              if (userId) {
+                await stripe.subscriptions.update(subscription.id, {
+                  metadata: { userId },
+                });
+              }
             }
-          );
+            
+            // Only update if we have a userId
+            if (userId) {
+              await storage.updateUserSubscription(
+                userId,
+                {
+                  status: subscription.status as any,
+                  currentPeriodStart: new Date(subscription.current_period_start * 1000),
+                  currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+                }
+              );
+            } else {
+              console.warn('subscription.updated/deleted event missing userId:', {
+                subscriptionId: subscription.id,
+                event: event.type,
+              });
+            }
+          } catch (error) {
+            console.error('Error handling subscription.updated/deleted:', error);
+            // Don't throw - webhook should still return 200
+          }
           break;
         
         case 'invoice.payment_succeeded':
@@ -308,36 +345,66 @@ export function registerSubscriptionRoutes(app: Express) {
           // Payment failed, update subscription status and notify user
           const invoice = event.data.object as Stripe.Invoice;
           if (invoice.subscription && typeof invoice.subscription === 'string') {
-            // Get userId from subscription metadata
-            const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string);
-            const userId = subscription.metadata.userId;
-            
-            if (userId) {
-              // Mark as past_due
-              await storage.updateUserSubscription(
-                userId,
-                { status: 'past_due' }
-              );
+            try {
+              // Get userId from subscription metadata (with fallback to DB lookup)
+              const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string);
+              let userId = subscription.metadata.userId;
               
-              // Create notification for user
-              await storage.createNotification({
-                userId,
-                type: 'payment_failed',
-                title: 'Subscription Payment Failed',
-                message: `Your subscription payment of $${(invoice.amount_due / 100).toFixed(2)} failed. Please update your payment method to continue your subscription.`,
-                actionUrl: '/settings/subscription',
-                isRead: false,
-              });
+              // Fallback: If metadata missing, lookup user by Stripe subscription ID in our database
+              if (!userId) {
+                const userSub = await storage.getUserSubscriptionByStripeId(invoice.subscription as string);
+                userId = userSub?.userId;
+                
+                // Backfill metadata on Stripe subscription for future events
+                if (userId) {
+                  await stripe.subscriptions.update(invoice.subscription as string, {
+                    metadata: { userId },
+                  });
+                }
+              }
+              
+              if (userId) {
+                // Mark as past_due
+                await storage.updateUserSubscription(
+                  userId,
+                  { status: 'past_due' }
+                );
+                
+                // Create notification for user
+                await storage.createNotification({
+                  userId,
+                  type: 'payment_failed',
+                  title: 'Subscription Payment Failed',
+                  message: `Your subscription payment of $${(invoice.amount_due / 100).toFixed(2)} failed. Please update your payment method to continue your subscription.`,
+                  actionUrl: '/settings/subscription',
+                  isRead: false,
+                });
+              }
+            } catch (error) {
+              console.error('Error handling invoice.payment_failed:', error);
+              // Don't throw - webhook should still return 200
             }
           }
           break;
         
         case 'charge.failed':
           // Pardna group payment failed, notify user
-          const charge = event.data.object as Stripe.Charge;
-          const { userId, groupId, paymentId } = charge.metadata;
-          
-          if (userId && groupId && paymentId) {
+          try {
+            const charge = event.data.object as Stripe.Charge;
+            const { userId, groupId, paymentId } = charge.metadata || {};
+            
+            // Strict validation: Ensure all required metadata is present
+            if (!userId || !groupId || !paymentId) {
+              console.warn('charge.failed event missing required metadata:', {
+                userId: userId || 'MISSING',
+                groupId: groupId || 'MISSING',
+                paymentId: paymentId || 'MISSING',
+                chargeId: charge.id,
+              });
+              // Return early - can't process without metadata, but don't throw
+              break;
+            }
+            
             // Get group details for notification
             const group = await storage.getGroup(parseInt(groupId));
             const groupName = group?.name || 'your pardna group';
@@ -351,6 +418,9 @@ export function registerSubscriptionRoutes(app: Express) {
               actionUrl: `/submit-payment/${paymentId}`,
               isRead: false,
             });
+          } catch (error) {
+            console.error('Error handling charge.failed:', error);
+            // Don't throw - webhook should still return 200
           }
           break;
       }
