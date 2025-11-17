@@ -5,6 +5,7 @@ import {
   payments,
   paymentReceipts,
   payouts,
+  payoutReceipts,
   userProfiles,
   invitations,
   memberMetrics,
@@ -36,6 +37,8 @@ import {
   type InsertPaymentReceipt,
   type Payout,
   type InsertPayout,
+  type PayoutReceipt,
+  type InsertPayoutReceipt,
   type UserProfile,
   type InsertUserProfile,
   type Invitation,
@@ -111,10 +114,17 @@ export interface IStorage {
   createPaymentReceipt(receipt: InsertPaymentReceipt): Promise<PaymentReceipt>;
   
   // Payout operations
+  getPayout(id: number): Promise<Payout | undefined>;
   getPayoutsByGroupId(groupId: number): Promise<Payout[]>;
   getPayoutsScheduledBetween(startDate: Date, endDate: Date): Promise<Payout[]>;
   createPayout(payout: InsertPayout): Promise<Payout>;
   updatePayout(id: number, payout: Partial<InsertPayout>): Promise<Payout | undefined>;
+  
+  // Payout receipt operations
+  getPayoutReceipt(id: number): Promise<PayoutReceipt | undefined>;
+  getPayoutReceiptByPayoutId(payoutId: number): Promise<PayoutReceipt | undefined>;
+  getPayoutReceiptsByGroupId(groupId: number): Promise<PayoutReceipt[]>;
+  createPayoutReceipt(receipt: InsertPayoutReceipt): Promise<PayoutReceipt>;
   
   // User profile operations
   getUserProfile(userId: string): Promise<UserProfile | undefined>;
@@ -440,6 +450,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Payout operations
+  async getPayout(id: number): Promise<Payout | undefined> {
+    const [payout] = await db.select().from(payouts).where(eq(payouts.id, id));
+    return payout;
+  }
+
   async getPayoutsByGroupId(groupId: number): Promise<Payout[]> {
     return await db.select().from(payouts).where(eq(payouts.groupId, groupId)).orderBy(desc(payouts.scheduledDate));
   }
@@ -470,6 +485,29 @@ export class DatabaseStorage implements IStorage {
       .where(eq(payouts.id, id))
       .returning();
     return payout;
+  }
+
+  async getPayoutReceipt(id: number): Promise<PayoutReceipt | undefined> {
+    const [receipt] = await db.select().from(payoutReceipts).where(eq(payoutReceipts.id, id));
+    return receipt;
+  }
+
+  async getPayoutReceiptByPayoutId(payoutId: number): Promise<PayoutReceipt | undefined> {
+    const [receipt] = await db.select().from(payoutReceipts).where(eq(payoutReceipts.payoutId, payoutId));
+    return receipt;
+  }
+
+  async getPayoutReceiptsByGroupId(groupId: number): Promise<PayoutReceipt[]> {
+    return await db
+      .select()
+      .from(payoutReceipts)
+      .where(eq(payoutReceipts.groupId, groupId))
+      .orderBy(desc(payoutReceipts.createdAt));
+  }
+
+  async createPayoutReceipt(receiptData: InsertPayoutReceipt): Promise<PayoutReceipt> {
+    const [receipt] = await db.insert(payoutReceipts).values(receiptData).returning();
+    return receipt;
   }
 
   // User profile operations

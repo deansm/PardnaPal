@@ -258,17 +258,52 @@ export const payouts = pgTable("payouts", {
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
   status: varchar("status", { length: 50 }).notNull().default('scheduled'), // 'scheduled', 'paid', 'missed'
   paidDate: timestamp("paid_date"),
+  // Receipt tracking
+  receiptNumber: varchar("receipt_number", { length: 100 }),
+  receiptUrl: varchar("receipt_url", { length: 500 }),
+  receiptSentAt: timestamp("receipt_sent_at"),
+  confirmedBy: varchar("confirmed_by").references(() => users.id), // Banker who confirmed payout
+  paymentMethod: varchar("payment_method", { length: 100 }), // How payout was distributed
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertPayoutSchema = createInsertSchema(payouts).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 export type InsertPayout = z.infer<typeof insertPayoutSchema>;
 export type Payout = typeof payouts.$inferSelect;
+
+// Payout receipts table - Track digital receipts for payouts
+export const payoutReceipts = pgTable("payout_receipts", {
+  id: serial("id").primaryKey(),
+  payoutId: integer("payout_id").notNull().references(() => payouts.id, { onDelete: 'cascade' }),
+  groupId: integer("group_id").notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  memberId: integer("member_id").notNull().references(() => groupMembers.id, { onDelete: 'cascade' }),
+  receiptNumber: varchar("receipt_number", { length: 100 }).notNull().unique(),
+  receiptUrl: varchar("receipt_url", { length: 500 }),
+  pdfGenerated: boolean("pdf_generated").default(false),
+  emailSent: boolean("email_sent").default(false),
+  emailSentAt: timestamp("email_sent_at"),
+  emailTo: varchar("email_to", { length: 255 }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: varchar("payment_method", { length: 100 }),
+  paidDate: timestamp("paid_date").notNull(),
+  cycleNumber: integer("cycle_number"), // Which cycle/round of the group
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPayoutReceiptSchema = createInsertSchema(payoutReceipts).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPayoutReceipt = z.infer<typeof insertPayoutReceiptSchema>;
+export type PayoutReceipt = typeof payoutReceipts.$inferSelect;
 
 // User profiles table - Extended profile information
 export const userProfiles = pgTable("user_profiles", {
