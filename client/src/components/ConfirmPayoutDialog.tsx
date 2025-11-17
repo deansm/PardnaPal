@@ -55,11 +55,24 @@ export default function ConfirmPayoutDialog({
         cycleNumber: cycleNumber ? parseInt(cycleNumber) : undefined,
       });
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
+      const { emailSent, emailError, hasEmail } = data;
+      
+      let description = '';
+      if (!hasEmail) {
+        description = `Payout to ${memberName} confirmed. Member has no email address on file.`;
+      } else if (emailSent) {
+        description = `Payout to ${memberName} confirmed and receipt sent via email.`;
+      } else {
+        description = `Payout to ${memberName} confirmed, but receipt email failed to send${emailError ? `: ${emailError}` : ''}.`;
+      }
+      
       toast({
-        title: "Payout Confirmed",
-        description: `Payout to ${memberName} has been confirmed and receipt sent via email.`,
+        title: emailSent || !hasEmail ? "Payout Confirmed" : "Payout Confirmed (Email Warning)",
+        description,
+        variant: emailSent || !hasEmail ? "default" : "destructive",
       });
+      
       queryClient.invalidateQueries({ queryKey: ['/api/groups'] });
       queryClient.invalidateQueries({ queryKey: ['/api/payouts'] });
       onOpenChange(false);
